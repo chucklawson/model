@@ -5,6 +5,7 @@ import type StandardCharData from '../Lib/ChartData/StandardChartData';
 import type RSIChartData from '../Lib/ChartData/RSIChartData';
 import type StochasticChartData from '../Lib/ChartData/StochasticChartData';
 import type StatementAnalysisKeyMetricsData from '../Lib/ChartData/StatementAnalysisKeyMetricsData';
+import type ATRAndADXChartData from '../Lib/ChartData/ATRAndADXChartData';
 import { CalculateAverages } from '../Lib/CalculateAverages/CalculateAverages';
 
 interface UseTechnicalIndicatorsParams {
@@ -15,6 +16,7 @@ interface UseTechnicalIndicatorsParams {
   rsiChecked: boolean;
   stochasticChecked: boolean;
   priceEquityChecked: boolean;
+  atrAdxChecked: boolean;
 }
 
 interface UseTechnicalIndicatorsResult {
@@ -22,6 +24,7 @@ interface UseTechnicalIndicatorsResult {
   rsiData: RSIChartData[];
   stochasticData: StochasticChartData[];
   priceEarningsData: StatementAnalysisKeyMetricsData[];
+  atrAdxData: ATRAndADXChartData[];
   slope: number;
 }
 
@@ -32,12 +35,14 @@ export function useTechnicalIndicators({
   bollingerChecked,
   rsiChecked,
   stochasticChecked,
-  priceEquityChecked
+  priceEquityChecked,
+  atrAdxChecked
 }: UseTechnicalIndicatorsParams): UseTechnicalIndicatorsResult {
   const [graphData, setGraphData] = useState<StandardCharData[]>([]);
   const [rsiData, setRsiData] = useState<RSIChartData[]>([]);
   const [stochasticData, setStochasticData] = useState<StochasticChartData[]>([]);
   const [priceEarningsData, setPriceEarningsData] = useState<StatementAnalysisKeyMetricsData[]>([]);
+  const [atrAdxData, setAtrAdxData] = useState<ATRAndADXChartData[]>([]);
   const [slope, setSlope] = useState(0.0);
 
   useEffect(() => {
@@ -85,6 +90,16 @@ export function useTechnicalIndicators({
         setPriceEarningsData(calculateAverages.getPriceToEarningsChartData(statementAnalysisKeyMetrics)!);
       }
 
+      // Calculate ATR/ADX if checked
+      if (atrAdxChecked) {
+        const atrAdxResult = calculateAverages.getATRAndADXChartData(timeSeries, adjustedTimeSeries);
+        if (atrAdxResult !== null) {
+          setAtrAdxData(atrAdxResult);
+        } else {
+          setAtrAdxData([]);
+        }
+      }
+
       setGraphData(newData!);
     } else {
       // Clear all chart data when there's no valid time series data or when explicitly cleared
@@ -92,9 +107,10 @@ export function useTechnicalIndicators({
       setRsiData([]);
       setStochasticData([]);
       setPriceEarningsData([]);
+      setAtrAdxData([]);
       setSlope(0.0);
     }
-  }, [timeSeries, adjustedTimeSeries, statementAnalysisKeyMetrics, bollingerChecked, rsiChecked, stochasticChecked, priceEquityChecked]);
+  }, [timeSeries, adjustedTimeSeries, statementAnalysisKeyMetrics, bollingerChecked, rsiChecked, stochasticChecked, priceEquityChecked, atrAdxChecked]);
 
   // Calculate slope from graph data
   useEffect(() => {
@@ -116,6 +132,7 @@ export function useTechnicalIndicators({
     rsiData,
     stochasticData,
     priceEarningsData,
+    atrAdxData,
     slope
   };
 }

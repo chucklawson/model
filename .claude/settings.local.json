@@ -115,7 +115,8 @@
       "Bash(Head -50)",
       "Bash(Get-ChildItem -Path \"D:\\\\awsGitRepos\\\\model\\\\src\\\\utils\" -Name)",
       "Bash(Get-ChildItem -Path \"D:\\\\awsGitRepos\\\\model\\\\src\\\\Lib\" -Recurse -Name)",
-      "Bash(Get-ChildItem -Path \"D:\\\\awsGitRepos\\\\model\" -MaxDepth 2 -Filter \"*.md\")"
+      "Bash(Get-ChildItem -Path \"D:\\\\awsGitRepos\\\\model\" -MaxDepth 2 -Filter \"*.md\")",
+      "Bash(Get-ChildItem -Path \"src\" -Directory)"
     ],
     "deny": [],
     "ask": []

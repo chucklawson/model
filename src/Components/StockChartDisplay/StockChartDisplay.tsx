@@ -2,11 +2,14 @@ import React, { memo, useMemo } from 'react';
 import InvestmentComposedChar from '../../InvestmentCharts/InvestmentComposedChart';
 import RelativeStrengthIndexChart from '../../InvestmentCharts/RelativeStrengthIndexChart';
 import StochasitcOscillatorChart from '../../InvestmentCharts/StochasticOscillatorChart';
+import ADXChart from '../../InvestmentCharts/ADXChart';
+import ATRChart from '../../InvestmentCharts/ATRChart';
 import TradingMetrics from '../TradingMetrics/TradingMetrics';
 import type Quote_V3 from '../../Lib/Quote_V3';
 import type StandardCharData from '../../Lib/ChartData/StandardChartData';
 import type RSIChartData from '../../Lib/ChartData/RSIChartData';
 import type StochasticChartData from '../../Lib/ChartData/StochasticChartData';
+import type ATRAndADXChartData from '../../Lib/ChartData/ATRAndADXChartData';
 import type { TickerLot } from '../../types';
 import { groupLotsByDate } from '../../utils/purchaseIndicators';
 import type { AllTimeIndicator } from '../../utils/allTimeHighLow';
@@ -36,6 +39,8 @@ interface StockChartDisplayProps {
   athLoData: AllTimeIndicator[];
   last12MoChecked: boolean;
   last12MoData: AllTimeIndicator[];
+  atrAdxChecked: boolean;
+  atrAdxData: ATRAndADXChartData[];
 }
 
 const StockChartDisplay = (props: StockChartDisplayProps) => {
@@ -119,6 +124,48 @@ const StockChartDisplay = (props: StockChartDisplayProps) => {
             showLast12Mo={props.last12MoChecked && !props.athLoChecked}
           />
         </div>
+      ) : <React.Fragment />}
+
+      {props.atrAdxChecked === true && props.atrAdxData !== undefined && props.atrAdxData.length > 0 ? (
+        <>
+          <div className='ml-20 mt-5'>
+            <div className="text-1xl text-green-600 font-bold underline h-5">
+              ADX - Trend Strength / Direction
+            </div>
+            <ADXChart
+              width={props.graphWidth}
+              height={175}
+              data={props.atrAdxData}
+              margin={props.chartMargin}
+              lineWidth={props.widthOfStroke}
+              overBought={25}
+              purchaseData={groupedPurchases}
+              showPurchases={props.buysChecked}
+              athLoData={props.athLoData}
+              showAthLo={props.athLoChecked}
+              last12MoData={filteredLast12MoData}
+              showLast12Mo={props.last12MoChecked}
+            />
+          </div>
+          <div className='ml-20 mt-5'>
+            <div className="text-1xl text-green-600 font-bold underline h-5">
+              ATR - Average True Range (Volatility)
+            </div>
+            <ATRChart
+              width={props.graphWidth}
+              height={150}
+              data={props.atrAdxData}
+              margin={props.chartMargin}
+              lineWidth={props.widthOfStroke}
+              purchaseData={groupedPurchases}
+              showPurchases={props.buysChecked}
+              athLoData={props.athLoData}
+              showAthLo={props.athLoChecked}
+              last12MoData={filteredLast12MoData}
+              showLast12Mo={props.last12MoChecked}
+            />
+          </div>
+        </>
       ) : <React.Fragment />}
 
       <div className="text-1xl text-green-600 font-bold underline h-5">

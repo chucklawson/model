@@ -4,6 +4,7 @@ interface ChartControlsProps {
   bollingerChecked: boolean;
   rsiChecked: boolean;
   stochasticChecked: boolean;
+  atrAdxChecked: boolean;
   priceEquityChecked: boolean;
   buysChecked: boolean;
   athLoChecked: boolean;
@@ -11,6 +12,7 @@ interface ChartControlsProps {
   onBollingerChange: () => void;
   onRsiChange: () => void;
   onStochasticChange: () => void;
+  onAtrAdxChange: () => void;
   onPriceEquityChange: () => void;
   onBuysChange: () => void;
   onAthLoChange: () => void;
@@ -46,6 +48,15 @@ const ChartControls = (props: ChartControlsProps) => {
             onChange={props.onStochasticChange}
           />
           Stochastic Oscillator
+        </label>
+
+        <label className='pl-2 pr-2'>
+          <input
+            type="checkbox"
+            checked={props.atrAdxChecked}
+            onChange={props.onAtrAdxChange}
+          />
+          ADX / ATR
         </label>
 
         <label className='pl-2 pr-2'>
