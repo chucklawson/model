@@ -119,7 +119,10 @@
       "Bash(Get-ChildItem -Path \"src\" -Directory)",
       "Bash(Sort-Object Name)",
       "Bash(cat tsconfig.json)",
-      "Bash(cat tsconfig.app.json)"
+      "Bash(cat tsconfig.app.json)",
+      "Bash(Get-Content \"C:\\\\Users\\\\Chuck\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\D--awsGitRepos-model\\\\a686868c-c735-4a7e-9f05-cba2e6714f73\\\\tasks\\\\b2kmhmpso.output\")",
+      "Bash(Select-Object -Last 80)",
+      "Bash(Get-Content *)"
     ],
     "deny": [],
     "ask": []

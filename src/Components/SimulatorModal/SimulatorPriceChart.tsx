@@ -10,6 +10,12 @@ interface ChartPoint {
   upperBand: number | null;
   middleBand: number | null;
   lowerBand: number | null;
+  ma: number | null;
+}
+
+interface SetupLine {
+  date: string;
+  color: string;
 }
 
 interface Props {
@@ -17,12 +23,12 @@ interface Props {
   indicators: Map<string, BarIndicators>;
   trades: TradeRecord[];
   currentIndex: number;
-  setupDates: string[];
+  setupLines: SetupLine[];
 }
 
 function fmt(n: number) { return n.toFixed(2); }
 
-export default function SimulatorPriceChart({ bars, indicators, trades, currentIndex, setupDates }: Props) {
+export default function SimulatorPriceChart({ bars, indicators, trades, currentIndex, setupLines }: Props) {
   const visible = bars.slice(0, currentIndex + 1);
 
   const data: ChartPoint[] = visible.map(b => {
@@ -33,6 +39,7 @@ export default function SimulatorPriceChart({ bars, indicators, trades, currentI
       upperBand: ind?.upperBand ?? null,
       middleBand: ind?.middleBand ?? null,
       lowerBand: ind?.lowerBand ?? null,
+      ma: ind?.ma ?? null,
     };
   });
 
@@ -79,9 +86,11 @@ export default function SimulatorPriceChart({ bars, indicators, trades, currentI
           strokeWidth={1} dot={false} isAnimationActive={false} />
         <Line type="monotone" dataKey="lowerBand" name="Lower Band" stroke="#99ADFF"
           strokeWidth={1} dot={false} isAnimationActive={false} />
+        <Line type="monotone" dataKey="ma" name="200 MA" stroke="#f59e0b"
+          strokeWidth={1.5} dot={false} isAnimationActive={false} strokeDasharray="6 3" />
 
-        {setupDates.map(d => (
-          <ReferenceLine key={`setup-${d}`} x={d} stroke="#ffffff" strokeDasharray="4 2" strokeWidth={1} />
+        {setupLines.map(({ date, color }) => (
+          <ReferenceLine key={`setup-${date}`} x={date} stroke={color} strokeDasharray="4 2" strokeWidth={1} />
         ))}
 
         {entryDots.map((e, idx) => (

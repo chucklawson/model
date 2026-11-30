@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { X } from 'lucide-react';
-import type { SimulatorParams, SimResult } from '../../Lib/Simulators/SimulatorTypes';
+import type { SimulatorParams, SimResult, LogEntry } from '../../Lib/Simulators/SimulatorTypes';
 import type { AdjBar } from '../../Lib/Simulators/SimulatorTypes';
 import { runSimulation } from '../../Lib/Simulators/SimulatorEngine';
 import { computeIndicators } from '../../Lib/Simulators/SimulatorIndicators';
@@ -14,6 +14,29 @@ import SimulatorTradeTable from './SimulatorTradeTable';
 import SimulatorDecisionLog from './SimulatorDecisionLog';
 import SimulatorSummary from './SimulatorSummary';
 import SimulatorStateDisplay from './SimulatorStateDisplay';
+
+function computeSetupLines(
+  log: LogEntry[],
+  currentIndex: number,
+  entryColor: string
+): { date: string; color: string }[] {
+  const colorMap = new Map<string, string>();
+  let pendingSetupDate: string | null = null;
+  for (const entry of log) {
+    if (entry.barIndex > currentIndex) break;
+    if (entry.event === 'SETUP') {
+      if (pendingSetupDate !== null) colorMap.set(pendingSetupDate, '#ffffff');
+      pendingSetupDate = entry.date;
+      colorMap.set(entry.date, '#ffffff');
+    } else if (entry.event === 'ENTRY' && pendingSetupDate !== null) {
+      colorMap.set(pendingSetupDate, entryColor);
+      pendingSetupDate = null;
+    } else if ((entry.event === 'IDLE' || entry.event === 'VETO') && pendingSetupDate !== null) {
+      pendingSetupDate = null;
+    }
+  }
+  return Array.from(colorMap.entries()).map(([date, color]) => ({ date, color }));
+}
 
 interface Props {
   onClose: () => void;
@@ -121,10 +144,8 @@ export default function ShortMeanReversionModal({ onClose }: Props) {
   }, []);
 
   const totalBars = result?.bars.length ?? 0;
-  const setupDates = showSetupLines && result
-    ? result.log
-        .filter(e => e.event === 'SETUP' && e.barIndex <= currentIndex)
-        .map(e => e.date)
+  const setupLines = showSetupLines && result
+    ? computeSetupLines(result.log, currentIndex, '#a855f7')
     : [];
 
   return (
@@ -202,7 +223,7 @@ export default function ShortMeanReversionModal({ onClose }: Props) {
                   indicators={result.indicators}
                   trades={result.trades}
                   currentIndex={currentIndex}
-                  setupDates={setupDates}
+                  setupLines={setupLines}
                 />
 
                 {/* Indicator panels */}
@@ -210,7 +231,7 @@ export default function ShortMeanReversionModal({ onClose }: Props) {
                   bars={result.bars}
                   indicators={result.indicators}
                   currentIndex={currentIndex}
-                  setupDates={setupDates}
+                  setupLines={setupLines}
                 />
 
                 {/* Equity curve */}

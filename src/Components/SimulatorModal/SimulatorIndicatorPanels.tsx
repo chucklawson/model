@@ -4,11 +4,16 @@ import {
 } from 'recharts';
 import type { AdjBar, BarIndicators } from '../../Lib/Simulators/SimulatorTypes';
 
+interface SetupLine {
+  date: string;
+  color: string;
+}
+
 interface Props {
   bars: AdjBar[];
   indicators: Map<string, BarIndicators>;
   currentIndex: number;
-  setupDates: string[];
+  setupLines: SetupLine[];
 }
 
 function PanelWrapper({ title, children }: { title: string; children: React.ReactNode }) {
@@ -25,7 +30,7 @@ const TOOLTIP_STYLE = { background: '#1e293b', border: 'none', fontSize: 10 };
 const LABEL_STYLE = { color: '#94a3b8' };
 const ITEM_STYLE = { color: '#e2e8f0' };
 
-export default function SimulatorIndicatorPanels({ bars, indicators, currentIndex, setupDates }: Props) {
+export default function SimulatorIndicatorPanels({ bars, indicators, currentIndex, setupLines }: Props) {
   const visible = bars.slice(0, currentIndex + 1);
 
   const data = visible.map(b => {
@@ -62,8 +67,8 @@ export default function SimulatorIndicatorPanels({ bars, indicators, currentInde
             <ReferenceLine y={0.5} stroke="#f007d1" strokeDasharray="4 2" strokeWidth={1} />
             {/* 0.0 = lower band */}
             <ReferenceLine y={0.0} stroke="#64748b" strokeDasharray="4 2" strokeWidth={1} />
-            {setupDates.map(d => (
-              <ReferenceLine key={`setup-${d}`} x={d} stroke="#ffffff" strokeDasharray="4 2" strokeWidth={1} />
+            {setupLines.map(({ date, color }) => (
+              <ReferenceLine key={`setup-${date}`} x={date} stroke={color} strokeDasharray="4 2" strokeWidth={1} />
             ))}
             <Line type="monotone" dataKey="percentB" stroke="#06b6d4" strokeWidth={1.5} dot={false}
               isAnimationActive={false} />
@@ -81,8 +86,8 @@ export default function SimulatorIndicatorPanels({ bars, indicators, currentInde
               labelStyle={LABEL_STYLE} itemStyle={ITEM_STYLE} />
             <ReferenceLine y={70} stroke="#f97316" strokeDasharray="4 2" strokeWidth={1} />
             <ReferenceLine y={30} stroke="#22c55e" strokeDasharray="4 2" strokeWidth={1} />
-            {setupDates.map(d => (
-              <ReferenceLine key={`setup-${d}`} x={d} stroke="#ffffff" strokeDasharray="4 2" strokeWidth={1} />
+            {setupLines.map(({ date, color }) => (
+              <ReferenceLine key={`setup-${date}`} x={date} stroke={color} strokeDasharray="4 2" strokeWidth={1} />
             ))}
             <Line type="monotone" dataKey="rsi" stroke="#818cf8" strokeWidth={1.5} dot={false}
               isAnimationActive={false} />
@@ -100,8 +105,8 @@ export default function SimulatorIndicatorPanels({ bars, indicators, currentInde
               labelStyle={LABEL_STYLE} itemStyle={ITEM_STYLE} />
             <ReferenceLine y={80} stroke="#f97316" strokeDasharray="4 2" strokeWidth={1} />
             <ReferenceLine y={20} stroke="#22c55e" strokeDasharray="4 2" strokeWidth={1} />
-            {setupDates.map(d => (
-              <ReferenceLine key={`setup-${d}`} x={d} stroke="#ffffff" strokeDasharray="4 2" strokeWidth={1} />
+            {setupLines.map(({ date, color }) => (
+              <ReferenceLine key={`setup-${date}`} x={date} stroke={color} strokeDasharray="4 2" strokeWidth={1} />
             ))}
             <Line type="monotone" dataKey="stochK" stroke="#f59e0b" strokeWidth={1.5} dot={false}
               isAnimationActive={false} />
@@ -118,8 +123,8 @@ export default function SimulatorIndicatorPanels({ bars, indicators, currentInde
             <Tooltip formatter={(v: number, n: string) => [v?.toFixed(1), n]} contentStyle={TOOLTIP_STYLE}
               labelStyle={LABEL_STYLE} itemStyle={ITEM_STYLE} />
             <ReferenceLine y={25} stroke="#94a3b8" strokeDasharray="4 2" strokeWidth={1} />
-            {setupDates.map(d => (
-              <ReferenceLine key={`setup-${d}`} x={d} stroke="#ffffff" strokeDasharray="4 2" strokeWidth={1} />
+            {setupLines.map(({ date, color }) => (
+              <ReferenceLine key={`setup-${date}`} x={date} stroke={color} strokeDasharray="4 2" strokeWidth={1} />
             ))}
             <Line type="monotone" dataKey="adx" name="ADX" stroke="#60a5fa" strokeWidth={1.5} dot={false}
               isAnimationActive={false} />
@@ -140,8 +145,8 @@ export default function SimulatorIndicatorPanels({ bars, indicators, currentInde
               tickFormatter={(v: number) => v.toFixed(2)} />
             <Tooltip formatter={(v: number) => [v?.toFixed(3), 'ATR']} contentStyle={TOOLTIP_STYLE}
               labelStyle={LABEL_STYLE} itemStyle={ITEM_STYLE} />
-            {setupDates.map(d => (
-              <ReferenceLine key={`setup-${d}`} x={d} stroke="#ffffff" strokeDasharray="4 2" strokeWidth={1} />
+            {setupLines.map(({ date, color }) => (
+              <ReferenceLine key={`setup-${date}`} x={date} stroke={color} strokeDasharray="4 2" strokeWidth={1} />
             ))}
             <Line type="monotone" dataKey="atr" stroke="#c084fc" strokeWidth={1.5} dot={false}
               isAnimationActive={false} />

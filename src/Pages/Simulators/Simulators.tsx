@@ -1,9 +1,11 @@
 import { useState, useEffect } from 'react';
 import { Activity } from 'lucide-react';
 import ShortMeanReversionModal from '../../Components/SimulatorModal/ShortMeanReversionModal';
+import LongMeanReversionModal from '../../Components/SimulatorModal/LongMeanReversionModal';
 
 function Simulators() {
   const [showShortMeanReversion, setShowShortMeanReversion] = useState(false);
+  const [showLongMeanReversion, setShowLongMeanReversion] = useState(false);
 
   useEffect(() => {
     document.title = 'Simulators';
@@ -57,10 +59,47 @@ function Simulators() {
           </button>
         </div>
 
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-teal-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-teal-100 p-3 rounded-lg">
+              <Activity className="text-teal-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">Long Mean Reversion</h3>
+              <span className="text-xs text-teal-600 font-semibold">STRATEGY TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Buy stocks when price breaks below Bollinger Bands with confirming
+            RSI and Stochastic oversold signals. Covers at the middle band.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• Bollinger Bands + RSI + Stochastic setup</li>
+            <li>• ADX downtrend veto on trigger bar</li>
+            <li>• ATR-based position sizing and stop</li>
+            <li>• Play / pause / step playback with speed control</li>
+          </ul>
+
+          <button
+            onClick={() => setShowLongMeanReversion(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-teal-600 to-cyan-600 text-white
+                       rounded-lg font-bold hover:from-teal-700 hover:to-cyan-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Simulator
+          </button>
+        </div>
+
       </div>
 
       {showShortMeanReversion && (
         <ShortMeanReversionModal onClose={() => setShowShortMeanReversion(false)} />
+      )}
+      {showLongMeanReversion && (
+        <LongMeanReversionModal onClose={() => setShowLongMeanReversion(false)} />
       )}
     </div>
   );

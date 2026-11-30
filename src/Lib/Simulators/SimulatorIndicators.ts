@@ -40,6 +40,33 @@ export function computeIndicators(
   const atrAdxCalc = new ATRAndADXChartEntries(displayRange, warmupPlusDisplay, params.atrPeriod);
   const atrAdxData = atrAdxCalc.generateATRAndADXValues();
 
+  // ── SMA (maPeriod) + slope ────────────────────────────────────────────────
+  const wpdCloses = warmupPlusDisplay.map(b => b.close);
+  const wpdDates = warmupPlusDisplay.map(b => b.date);
+  const maValues: (number | null)[] = new Array(warmupPlusDisplay.length).fill(null);
+  const displayDatesSet = new Set(displayRange.map(b => b.date));
+
+  let maWindowSum = 0;
+  for (let i = 0; i < warmupPlusDisplay.length; i++) {
+    maWindowSum += wpdCloses[i];
+    if (i >= params.maPeriod) maWindowSum -= wpdCloses[i - params.maPeriod];
+    if (i >= params.maPeriod - 1) maValues[i] = maWindowSum / params.maPeriod;
+  }
+
+  const maMap = new Map<string, { ma: number; maSlope: number | null }>();
+  for (let i = 0; i < warmupPlusDisplay.length; i++) {
+    if (!displayDatesSet.has(wpdDates[i])) continue;
+    const ma = maValues[i];
+    if (ma === null) continue;
+    let maSlope: number | null = null;
+    const j = i - params.maSlopeLookback;
+    if (j >= 0 && maValues[j] !== null) {
+      const prevMa = maValues[j] as number;
+      maSlope = prevMa > 0 ? (ma - prevMa) / prevMa * 100 : null;
+    }
+    maMap.set(wpdDates[i], { ma, maSlope });
+  }
+
   // ── Build lookup maps for each indicator ─────────────────────────────────
   const bbMap = new Map<string, { upper: number; middle: number; lower: number }>();
   if (bbData) {
@@ -84,6 +111,7 @@ export function computeIndicators(
     if (!bb) continue; // skip bars with no Bollinger data (shouldn't happen with enough warm-up)
 
     const atr = atrMap.get(bar.date);
+    const maEntry = maMap.get(bar.date);
     result.set(bar.date, {
       upperBand: bb.upper,
       middleBand: bb.middle,
@@ -94,6 +122,8 @@ export function computeIndicators(
       plusDI: atr?.plusDI ?? null,
       minusDI: atr?.minusDI ?? null,
       atr: atr?.atr ?? null,
+      ma: maEntry?.ma ?? null,
+      maSlope: maEntry?.maSlope ?? null,
     });
   }
 

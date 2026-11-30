@@ -39,36 +39,41 @@ export default function SimulatorControls({
   isPlaying, currentIndex, totalBars, speedMs, showSetupLines, simDurationMs, playDurationMs,
   onPlay, onPause, onStepForward, onStepBack, onReset, onSpeedChange, onToggleSetupLines,
 }: Props) {
-  const btnCls = (disabled: boolean) =>
-    `p-2 rounded-lg transition-colors ${
-      disabled
-        ? 'text-slate-500 cursor-not-allowed'
-        : 'text-white hover:bg-slate-600'
-    }`;
+  const idleBtnCls = 'p-2 rounded-lg text-white hover:bg-slate-600 active:bg-slate-500 transition-colors';
+  const disabledBtnCls = 'p-2 rounded-lg text-slate-500 cursor-not-allowed';
 
   const atStart = currentIndex <= 0;
   const atEnd = currentIndex >= totalBars - 1;
 
   return (
     <div className="flex items-center gap-2 bg-slate-800 rounded-lg px-4 py-2 flex-wrap">
-      <button onClick={onReset} className={btnCls(false)} title="Reset">
+      <button onClick={onReset} className={idleBtnCls} title="Reset">
         <RotateCcw size={18} />
       </button>
-      <button onClick={onStepBack} disabled={atStart} className={btnCls(atStart)} title="Step back">
+      <button onClick={onStepBack} disabled={atStart} className={atStart ? disabledBtnCls : idleBtnCls} title="Step back">
         <SkipBack size={18} />
       </button>
 
       {isPlaying ? (
-        <button onClick={onPause} className={btnCls(false)} title="Pause">
+        <button
+          onClick={onPause}
+          className="p-2 rounded-lg bg-cyan-600 text-white hover:bg-cyan-500 active:bg-cyan-700 ring-2 ring-cyan-400/60 ring-offset-1 ring-offset-slate-800 transition-colors"
+          title="Pause"
+        >
           <Pause size={20} />
         </button>
       ) : (
-        <button onClick={onPlay} disabled={atEnd} className={btnCls(atEnd)} title="Play">
+        <button
+          onClick={atEnd ? undefined : onPlay}
+          className={idleBtnCls}
+          style={atEnd ? { cursor: 'default' } : undefined}
+          title={atEnd ? 'Complete' : 'Play'}
+        >
           <Play size={20} />
         </button>
       )}
 
-      <button onClick={onStepForward} disabled={atEnd} className={btnCls(atEnd)} title="Step forward">
+      <button onClick={onStepForward} disabled={atEnd} className={atEnd ? disabledBtnCls : idleBtnCls} title="Step forward">
         <SkipForward size={18} />
       </button>
 

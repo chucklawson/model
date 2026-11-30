@@ -6,13 +6,48 @@ The Simulators page lets you back-test a trading strategy on historical price da
 
 ## Navigating to Simulators
 
-Click the **Simulators** tab in the top navigation bar. You will land on the simulator selection page, which shows available strategy simulators as cards. Click **Launch** on any card to open the full-screen simulator overlay.
+Click the **Engines** tab in the top navigation bar. You will land on the simulator selection page, which shows two available strategy simulators as cards. Click **Launch** on any card to open the full-screen simulator overlay.
 
 ---
 
 ## Short Mean Reversion Simulator
 
-This simulator implements a short-selling mean reversion strategy. The core idea is that when a stock's price closes significantly above its Bollinger Band and momentum indicators confirm an overbought condition, it tends to revert back toward the mean. The strategy shorts into that overextension and targets the middle Bollinger Band as the exit.
+This simulator implements a short-selling mean reversion strategy. The core idea is that when a stock's price closes significantly above its upper Bollinger Band and momentum indicators confirm an overbought condition, it tends to revert back toward the mean. The strategy shorts into that overextension and targets the middle Bollinger Band as the exit.
+
+---
+
+## Long Mean Reversion Simulator
+
+This simulator implements a long mean reversion strategy — the mirror image of the Short simulator. When a stock's price closes significantly below its lower Bollinger Band and momentum indicators confirm an oversold condition, it tends to snap back toward the mean. The strategy buys into that oversold extension and targets the middle Bollinger Band as the exit.
+
+The layout, playback controls, and indicator panels are identical to the Short simulator. The key differences are in strategy direction (buying instead of shorting), setup thresholds (oversold instead of overbought), veto logic (downtrend blocks longs instead of uptrend blocking shorts), cost structure (no borrow rate; dividends are income rather than a cost), and an additional MA Trend Filter that blocks setups during strongly trending markets.
+
+---
+
+### Long Simulator — Inputs Panel Differences
+
+The Long simulator's inputs panel differs from the Short simulator in the following ways:
+
+- **No Borrow Rate field** — long positions do not incur a stock borrow cost.
+- **RSI Oversold** (default 30) replaces RSI Overbought; **Stoch Oversold** (default 20) replaces Stoch Overbought — both appear in the Advanced section and their live values show in the Setup Filter checkboxes.
+- **MA Trend Filter checkbox** — an additional setup filter, enabled by default, that blocks long entries when the moving average is trending too steeply. Not present in the Short simulator.
+- **MA advanced parameters** — MA Period, MA Slope Window, and MA Slope % Max appear only in the Long simulator's Advanced section.
+
+---
+
+### Long Simulator — Strategy Rules Summary
+
+| Rule | Long Simulator | Short Simulator |
+|---|---|---|
+| **Setup** | `close < lower BB` + `RSI < 30` + `%K < 20` + MA slope check | `close > upper BB` + `RSI > 70` + `%K > 80` |
+| **Trigger** | `close > lower BB` | `close < upper BB` |
+| **Veto (at trigger)** | ADX > 25 AND −DI > +DI (downtrend) | ADX > 25 AND +DI > −DI (uptrend) |
+| **Entry** | Buy at next bar's open + slippage | Short at next bar's open + slippage |
+| **Stop** | `entry − stopAtrMult × ATR` (stop below entry) | `entry + stopAtrMult × ATR` (stop above entry) |
+| **Stop trigger** | bar's **low** ≤ stop | bar's **high** ≥ stop |
+| **Target** | `close ≥ middle BB` | `close ≤ middle BB` |
+| **Dividends** | Received as income (adds to P&L) | Charged as cost (deducted from P&L) |
+| **Borrow cost** | None | Accrues daily at annual rate / 252 |
 
 ---
 
@@ -20,95 +55,213 @@ This simulator implements a short-selling mean reversion strategy. The core idea
 
 The left column contains all strategy parameters. After entering your values click **Run Simulation** to fetch data and run the back-test.
 
+### Basic Parameters
+
 | Field | Default | Description |
 |---|---|---|
 | **Ticker** | — | Stock ticker symbol (e.g. AAPL, SPY). Case-insensitive. |
-| **Start Date** | — | First bar to simulate. The engine automatically fetches ~210 days of warm-up data before this date to prime the indicators. |
+| **Start Date** | — | First bar to include in the simulation. The engine automatically fetches approximately 210 extra days of history before this date to warm up all indicators. |
 | **End Date** | — | Last bar to simulate. |
-| **Risk Per Trade** | $600 | Maximum dollar loss if the stop is hit. Position size is calculated so that `entry − stop = 2 × ATR` and `shares × risk per bar = Risk Per Trade`. |
-| **Slippage** | $0.02 | Added to the entry price on the short sale and subtracted from the exit cover price to simulate realistic fill costs. |
-| **Commission** | $1.00 | Flat per-trade commission charged on both entry and exit. |
-| **Borrow Rate** | 3% | Annual stock borrow cost for the short position. Accrues daily (`shares × entryPrice × rate / 252`) and is deducted at exit. |
+| **$ Risk Per Trade** | $600 | Target maximum dollar loss if the stop is hit. Used to size the position: `shares = floor(riskPerTrade / stopDistance)`. Because of the floor, actual risk per trade is at or slightly below this value. |
+| **Slippage ($)** | $0.01 | Dollar amount added to entry fills and subtracted from exit fills to simulate bid-ask spread cost. Applied per share on every entry and exit. |
+| **Commission ($)** | $1.00 | Flat per-trade commission charged at both entry and exit (total $2 per round trip). |
+| **Borrow Rate (% / yr)** | 3% | Annual stock borrow cost for short positions. Accrues each bar as `shares × entryPrice × rate / 252` and is deducted from P&L at exit. **Short simulator only.** |
 
-### Advanced Parameters
+### Starting Position (Optional)
 
-Expand the **Advanced** section to override indicator periods:
+Both simulators accept an optional starting position. This places an already-open trade at the first bar of the simulation range, useful for testing what would happen to a position you already hold.
 
 | Field | Default | Description |
 |---|---|---|
-| **BB Period** | 20 | Bollinger Band lookback period. |
-| **BB Std Dev** | 2.0 | Number of standard deviations for band width. |
+| **Shares** | 0 | Number of shares already held. Leave at 0 (or blank) to start with no position. |
+| **@ Price ($)** | 0 | Your cost basis per share. Must also be non-zero for the starting position to activate. |
+
+**How it works:** When both Shares and Price are non-zero, the engine initializes in `openPosition` state before bar 1 runs. The stop price is computed at that moment using the ATR at the first display bar: `initialPrice − stopAtrMult × ATR` for longs, `initialPrice + stopAtrMult × ATR` for shorts. The initial position is then subject to all the same exit rules as any strategy-generated trade — stop loss, target, time stop, and end-of-test close all apply. It appears in the trade table and decision log as an ENTRY event on bar 1 with the detail "Initial position: ...".
+
+If ATR is not yet available at the first bar (insufficient warm-up history), the starting position is silently ignored.
+
+### Advanced Parameters
+
+Click **Advanced settings** to expand these controls. They tune the indicator lookback periods and risk management thresholds.
+
+**Indicator periods:**
+
+| Field | Default | Description |
+|---|---|---|
+| **BB Period** | 20 | Bollinger Band lookback period (number of bars for the moving average and standard deviation calculation). |
 | **RSI Period** | 14 | RSI lookback period. |
-| **Stochastic Period** | 14 | Stochastic %K lookback period. |
-| **ADX Period** | 14 | ADX and Directional Indicator lookback period. |
-| **ATR Period** | 14 | ATR lookback period (also used for stop sizing). |
-| **R/R Minimum** | 1.5 | Minimum reward-to-risk ratio required to take a trade. If `(entry − target) / (stop − entry) < R/R Minimum` the trade is skipped. |
-| **Time Stop Bars** | 10 | Maximum bars to hold. If the target has not been reached by bar 10, the position is closed at the next open. |
-| **Max Trigger Bars** | 3 | After a setup fires, the trigger must occur within this many bars or the setup resets. |
+| **RSI Overbought** | 70 | RSI threshold for the short setup. Bar qualifies only if RSI > this value. *(Short simulator only — appears in Advanced section.)* |
+| **RSI Oversold** | 30 | RSI threshold for the long setup. Bar qualifies only if RSI < this value. *(Long simulator only.)* |
+| **Stoch %K Period** | 14 | Stochastic %K (%K = fast line) lookback period. The %D smoothing period is fixed at 3 and not user-configurable. |
+| **Stoch Overbought** | 80 | Stochastic %K threshold for the short setup. Bar qualifies only if %K > this value. *(Short simulator only.)* |
+| **Stoch Oversold** | 20 | Stochastic %K threshold for the long setup. Bar qualifies only if %K < this value. *(Long simulator only.)* |
+| **ATR Period** | 14 | ATR lookback period. Used for stop placement and position sizing. |
+
+**Risk management:**
+
+| Field | Default | Description |
+|---|---|---|
+| **Stop ATR Mult** | 2.0 | Number of ATRs from entry to stop. `stopDistance = stopAtrMult × ATR`. Increasing this gives wider stops and smaller position sizes (risk stays constant). |
+| **Time Stop (bars)** | 10 | Maximum bars to hold a position. The entry bar counts as bar 1. If the target has not been reached by bar `timeStopBars`, a time-stop exit is queued for the next open. |
+| **Trigger Window** | 3 | Maximum bars the engine will wait in Awaiting Trigger before giving up. If a trigger bar does not occur within this many bars after the setup bar, the setup resets to Idle. |
+| **ADX Threshold** | 25 | ADX level above which the veto applies. If `ADX > adxThreshold` and the directional bias opposes the trade direction, the entry is blocked at trigger time. |
+
+**MA Trend Filter (Long simulator only):**
+
+| Field | Default | Description |
+|---|---|---|
+| **MA Period** | 200 | Lookback period (bars) for the simple moving average used by the trend filter. |
+| **MA Slope Window** | 20 | Number of bars over which the MA slope is measured. Default 20 ≈ one trading month. |
+| **MA Slope % Max** | 2.0 | Maximum allowed MA slope magnitude before setups are suppressed. Computed as `(ma_today − ma_N_bars_ago) / ma_N_bars_ago × 100`. If `|slope| > threshold`, no setup fires on that bar. |
+
+**Fixed parameters (not user-configurable):**
+
+The following values are built into the engine and cannot be changed from the UI:
+
+| Parameter | Fixed Value | Notes |
+|---|---|---|
+| Bollinger Band std deviations | 2.0 | Bands are always set at ±2 standard deviations from the moving average. |
+| ADX / DI period | 14 | The ADX and ±DI lookback period is fixed at 14. |
+| Stochastic smoothing (%D) period | 3 | The %D slow line uses a 3-bar simple moving average. |
+| Reward-to-risk minimum | 1.0 | A trade is skipped (SKIP_RR) if the reward-to-risk ratio is below 1.0 at entry time. This is not adjustable. |
 
 ### Setup Filters
 
-Four checkboxes control which conditions are required for a setup to fire. All are enabled by default. Unchecking one removes that condition from the engine — useful for testing how much each filter contributes to strategy performance.
+Checkboxes control which conditions must be met for a setup to fire. All are enabled by default. Unchecking one removes that condition entirely — useful for isolating how much each filter contributes.
 
-| Filter | Default | What it gates |
+**Short simulator (4 filters):**
+
+| Filter | Default | Condition gated |
 |---|---|---|
-| **BB (close > upper band)** | On | Requires price to close above the upper Bollinger Band |
-| **RSI > threshold** | On | Requires RSI to be above the overbought level (default 70) |
-| **Stoch %K > threshold** | On | Requires Stochastic %K to be above the overbought level (default 80) |
-| **ADX Veto (> threshold)** | On | Blocks the trade at trigger time when ADX indicates a strong uptrend |
+| **BB (close > upper band)** | On | Setup requires `close > upperBand` |
+| **RSI > {threshold}** | On | Setup requires `RSI > rsiOverbought` (default 70) |
+| **Stoch %K > {threshold}** | On | Setup requires `%K > stochOverbought` (default 80) |
+| **ADX Veto (> {threshold})** | On | At trigger time, blocks entry if `ADX > adxThreshold AND +DI > −DI` |
 
-The label next to each checkbox shows the live threshold value — if you change RSI Overbought to 65 in Advanced settings, the checkbox reads "RSI > 65".
+**Long simulator (5 filters):**
+
+| Filter | Default | Condition gated |
+|---|---|---|
+| **BB (close < lower band)** | On | Setup requires `close < lowerBand` |
+| **RSI < {threshold}** | On | Setup requires `RSI < rsiOversold` (default 30) |
+| **Stoch %K < {threshold}** | On | Setup requires `%K < stochOversold` (default 20) |
+| **ADX Veto (> {threshold})** | On | At trigger time, blocks entry if `ADX > adxThreshold AND −DI > +DI` |
+| **MA Trend Filter (slope < {threshold}%)** | On | Setup requires `|maSlope| ≤ maSlopeThreshold` |
+
+The label next to each checkbox updates live — if you change RSI Oversold to 25 in Advanced settings, the checkbox reads "RSI < 25".
 
 ---
 
-## Strategy Rules
+## Strategy Rules — Step by Step
 
-Understanding what the strategy is looking for helps you interpret everything the simulator shows.
+Each bar the engine evaluates the current state and transitions forward. Understanding this sequence is key to interpreting the decision log and status badge.
 
-### Setup Condition
+### State Machine Overview
 
-All three conditions must be true on the same bar:
-
-- `close > upper Bollinger Band` — price has closed above the band (overextension)
-- `RSI(14) > 70` — momentum is overbought
-- `Stochastic %K(14) > 80` — stochastic confirms overbought
-
-When all three are met, the engine enters the **Awaiting Trigger** phase and waits for price to pull back inside the band.
-
-### Trigger
-
-While in Awaiting Trigger, if `close < upper Bollinger Band` the engine moves to **Pending Entry**. The trigger must fire within `Max Trigger Bars` bars of the setup bar, or the setup resets to Idle.
-
-### Veto
-
-Even when a trigger fires, the trade is vetoed if `ADX(14) > 25 AND +DI > −DI`. This condition signals a strong uptrend — mean reversion shorts have a low probability of working in a trending market.
-
-### Entry
-
-On the bar after the trigger, the position is opened at that bar's **open price** (plus slippage). Position size is calculated as:
+The engine moves through four phases in order:
 
 ```
-stopDistance = 2 × ATR(14)
-shares = floor(riskPerTrade / stopDistance)
+Idle → Awaiting Trigger → Pending Entry → Open Position → (exits back to Idle or Awaiting Trigger)
 ```
 
-The trade is also skipped if `shares < 1` or if the reward-to-risk ratio (entry-to-target vs entry-to-stop) is below the R/R Minimum threshold.
+### 1. Setup Condition
 
-### Stop Loss
+The engine scans for a setup on every bar when it is in the **Idle** phase (and also re-evaluates while in **Awaiting Trigger** to handle restarts).
 
-Stop price = `entryPrice + 2 × ATR(14)`. If the bar's **high** exceeds the stop price (gap-through), the position closes at the stop price. If the close exceeds the stop, it closes at the next open.
+**Short simulator** — all active conditions must be true simultaneously:
+- `close > upper Bollinger Band`
+- `RSI > rsiOverbought` (if RSI filter enabled)
+- `Stochastic %K > stochOverbought` (if Stoch filter enabled)
 
-### Target Exit
+**Long simulator** — all active conditions must be true simultaneously:
+- `|MA slope| ≤ maSlopeThreshold` (if MA Trend Filter enabled — evaluated first; if this fails, the bar is skipped silently with no log entry)
+- `close < lower Bollinger Band` (if BB filter enabled)
+- `RSI < rsiOversold` (if RSI filter enabled)
+- `Stochastic %K < stochOversold` (if Stoch filter enabled)
 
-The target is the **middle Bollinger Band**. If `close ≤ middleBand`, the position closes at the following bar's open.
+When all conditions pass, the engine logs a **SETUP** event and enters **Awaiting Trigger**.
 
-### Time Stop
+**Restart:** If setup conditions are met again on a subsequent bar while already in Awaiting Trigger, the engine logs a SETUP event with the prefix "Restart: " and resets the trigger countdown with the updated indicator values. The old setup date is replaced by the new one.
 
-If `barsHeld ≥ Time Stop Bars` (entry bar counts as bar 1) and the target has not been hit, the position closes at the next open.
+**MA filter silence:** When the MA Trend Filter blocks a setup, no log entry is written. If you enable Show Setups and see long stretches with no vertical lines, the MA slope is likely above the threshold throughout that period. Visually confirm using the gold MA line on the price chart.
 
-### End of Test
+### 2. Awaiting Trigger
 
-Any open position on the final simulated bar is closed at that bar's close.
+After a setup fires the engine waits up to `triggerWindow` bars for a trigger bar.
+
+- **Short**: trigger fires when `close < upper Bollinger Band` on a bar after the setup bar
+- **Long**: trigger fires when `close > lower Bollinger Band` on a bar after the setup bar
+
+If `triggerWindow` bars pass without a trigger, the engine logs an **IDLE** event ("Missed trigger") and returns to Idle.
+
+### 3. Veto (at trigger time)
+
+Immediately when a trigger fires, the ADX Veto is evaluated:
+
+- **Short**: veto if `ADX > adxThreshold AND +DI > −DI` — strong uptrend, bad for shorts
+- **Long**: veto if `ADX > adxThreshold AND −DI > +DI` — strong downtrend, bad for longs
+
+If vetoed, the engine logs a **VETO** event and returns to Idle. If not vetoed, it logs a **TRIGGER** event and enters **Pending Entry**.
+
+### 4. Entry
+
+On the bar after the trigger, the engine opens the position at that bar's **open price**:
+
+- Long entry price = `open + slippage`
+- Short entry price = `open + slippage`
+
+Stop and position size are calculated:
+```
+stopDistance = stopAtrMult × ATR
+stopPrice    = entryPrice − stopDistance   (long: stop below)
+stopPrice    = entryPrice + stopDistance   (short: stop above)
+shares       = floor(riskPerTrade / stopDistance)
+```
+
+The entry is **skipped** (logged as SKIP_SHARES or SKIP_RR) if:
+- `shares < 1` — ATR so large that riskPerTrade / stopDistance rounds down to 0
+- `reward / risk < 1.0` — the distance from entry to the target (middle band) is less than the distance from entry to the stop. A negative ratio means the entry price has already overshot the target, most commonly from a gap open past the middle band.
+
+If neither skip condition applies, the engine logs an **ENTRY** event and enters **Open Position**. The entry bar counts as `barsHeld = 1`.
+
+### 5. Open Position — Exit Priority
+
+Each bar while in Open Position, the engine checks three exit conditions **in priority order**. Only the highest-priority exit fires:
+
+**Priority 1 — Stop loss (checked on today's bar):**
+- Gap through stop: if `bar.open` is on the wrong side of `stopPrice`, close at `open` (worst case fill)
+- Intra-bar stop: if `bar.low ≤ stopPrice` (long) or `bar.high ≥ stopPrice` (short), close at `stopPrice`
+- Both cases apply slippage in the adverse direction
+
+**Priority 2 — Pending exit from previous bar's close:**
+- Target or time-stop signals set on the previous bar's close execute at today's open
+- Exit price = `open − slippage` (selling at bid for longs; buying to cover at a lower price for shorts)
+
+**Priority 3 — End of test:**
+- If no exit has fired and this is the last bar, close at `bar.close` with no additional slippage
+
+### 6. End-of-Bar Checks (no exit fired)
+
+If none of the above exits triggered, the engine evaluates whether to queue an exit for the next bar:
+
+- **Target pending**: long `close ≥ middleBand` or short `close ≤ middleBand` → sets `pendingExit = 'target'`
+- **Time stop pending**: `barsHeld ≥ timeStopBars` → sets `pendingExit = 'time_stop'`
+
+After checking, `barsHeld` is incremented by 1.
+
+### MA Trend Filter — Why It Exists
+
+Mean reversion relies on the stock oscillating around a relatively stable mean. In a strongly trending market this assumption breaks down:
+
+- **Strong uptrend**: dips below the lower band are shallow and brief; the strategy captures tiny bounces while missing the sustained appreciation. The stock rarely creates deep enough setups to re-enter after the first exit.
+- **Strong downtrend**: buying "oversold" dips in a falling stock is dangerous — oversold conditions can persist and deepen.
+
+The filter uses the slope of a long-period moving average as a proxy for trend strength:
+```
+maSlope = (ma_today − ma_N_bars_ago) / ma_N_bars_ago × 100
+```
+
+If `|maSlope| > maSlopeThreshold` the bar is excluded from setup scanning entirely. The 200-period MA at 2% per 20-bar window blocks stocks appreciating or declining at more than roughly 24% annualized — the threshold where mean reversion trades historically degrade in quality.
 
 ---
 
@@ -125,10 +278,22 @@ After running a simulation the data loads and playback begins paused at bar 0. U
 | **▶ Step Forward** | Move one bar forward. |
 | **Speed buttons** | 0.5/s, 1/s, 2/s, 5/s, 10/s — bars advanced per second. |
 | **All** | Jumps instantly to the final bar, skipping the animation entirely. |
-| **Show setups** | Checkbox that overlays white dashed vertical lines on all charts at every bar where a setup condition fired. |
+| **Show setups** | Checkbox that overlays color-coded vertical dashed lines on all charts at every bar where a setup condition fired. |
 | **Bar counter** | Shows current bar position and total bars (e.g. "Bar 42 / 150"). |
 | **Load** | Total wall-clock time from clicking Run Simulation to results appearing (includes network fetch, indicator computation, and engine run). |
 | **Play** | Wall-clock time from pressing ▶ to the last bar appearing. Resets each time you press play. Also captured when using the All button. |
+
+### Setup Line Colors
+
+When **Show setups** is enabled, each vertical dashed line is color-coded based on what happened to that setup:
+
+| Color | Meaning |
+|---|---|
+| **White** | Setup fired but no trade resulted — trigger window expired, trigger was vetoed, or setup is still pending at the current bar |
+| **Green** | Setup led to a successful long buy entry (Long simulator) |
+| **Purple** | Setup led to a successful short sell entry (Short simulator) |
+
+Lines update in real time as you step forward. A white line turns green or purple on the bar when the corresponding entry executes. This lets you quickly identify which setups converted to trades and which were blocked.
 
 ---
 
@@ -139,29 +304,29 @@ The colored badge at the top of the results area shows the current strategy phas
 | Badge | Meaning |
 |---|---|
 | **Idle** | No active setup. The engine is scanning for a new setup condition. |
-| **Awaiting Trigger** | Setup conditions were met. Waiting for price to close back inside the upper Bollinger Band. |
-| **Pending Entry** | Trigger fired. Position will open at the next bar's open. |
-| **In Position** | A short position is open. Monitoring for target, stop, and time-stop. |
-| **Idle (Vetoed)** | Trigger fired but ADX/DI conditions blocked the trade. Resetting to Idle. |
-| **Idle (Stopped)** | Position was closed by the stop loss. |
-| **Target Pending** | Close ≤ middle band; position will close at next open. |
-| **Time Stop Pending** | Time limit reached; position will close at next open. |
-| **End of Test** | Simulation complete. |
+| **Awaiting Trigger** | Setup conditions were met. Waiting for price to close back inside the band within the trigger window. |
+| **Pending Entry** | Trigger fired; veto did not apply. Position will open at the next bar's open. |
+| **In Position** | A position is open. Monitoring for target, stop, and time-stop exits. |
+| **Idle (Vetoed)** | Trigger fired but ADX/DI conditions blocked the trade. Engine has reset to Idle. |
+| **Idle (Stopped)** | Position was closed by the stop loss. Engine scanning for next setup. |
+| **Target Pending** | Target condition met at close; position will close at tomorrow's open. |
+| **Time Stop Pending** | Time limit reached at close; position will close at tomorrow's open. |
+| **End of Test** | Simulation complete. Final bar reached. |
 
 ---
 
 ## Summary Statistics
 
-The stats bar shows running totals up to the current bar:
+The stats bar shows running totals up to the current bar. All calculations include only trades whose exit has become visible at or before the current bar.
 
 | Stat | Description |
 |---|---|
-| **Trades** | Number of fully completed trades (entries and exits both visible). |
-| **Win Rate** | Percentage of trades that closed with a net profit. |
-| **Avg P&L** | Average net profit/loss per trade after all costs. |
-| **Total P&L** | Sum of all net profits and losses. |
-| **Max Drawdown** | Largest peak-to-trough equity decline in dollar terms and as a percentage of peak equity. |
-| **Equity** | Current account equity (starting equity + total net P&L to date). |
+| **Trades** | Number of fully completed trades (both entry and exit visible at current bar). |
+| **Win Rate** | Percentage of completed trades that closed with positive net P&L. |
+| **Avg P&L** | Average net P&L per completed trade after all costs. |
+| **Total P&L** | Sum of all net P&L values for completed trades. |
+| **Max Drawdown** | Largest peak-to-trough decline in the equity curve, shown in dollars and as a percentage of the peak value. |
+| **Equity** | Current account value. Starts at **$10,000** and changes only when trades close. Bars with no trade activity show no change. |
 
 ---
 
@@ -169,21 +334,25 @@ The stats bar shows running totals up to the current bar:
 
 The main chart shows the price action up to and including the current bar.
 
-- **Blue shaded area** — daily close price
-- **Periwinkle lines** — upper and lower Bollinger Bands
-- **Magenta line** — middle Bollinger Band (the target exit line)
-- **Green dots** — trade entry points (short sale)
-- **Red dots** — trade exit points (cover)
+| Element | Color | Description |
+|---|---|---|
+| Price area | Blue shaded | Daily close price |
+| Upper Band | Periwinkle | Upper Bollinger Band |
+| Lower Band | Periwinkle | Lower Bollinger Band |
+| Middle Band | Magenta | Middle Bollinger Band — the target exit line |
+| Moving Average | Gold dashed | N-period simple moving average (default 200). Visual reference for the MA Trend Filter. Appears on both simulators. |
+| Entry dots | Green | Trade entry points (price at which position was opened) |
+| Exit dots | Red | Trade exit points (price at which position was closed) |
 
-The Y-axis auto-scales to the visible price range (bands included) with a 2% buffer. As you advance bars the chart extends to the right.
+The Y-axis auto-scales to the visible price range (Bollinger Bands included) with a 2% buffer.
 
-**Reading the chart:** When you see the price area cross above the upper periwinkle band you are in setup territory. When a green dot appears, the short was entered at that price on that bar's open. Watch for the price to reach the magenta middle band — that is where a target exit fires (red dot on the following bar).
+**Reading the gold MA line:** When the line is visibly sloping upward or downward, the MA Trend Filter is likely suppressing long setups during those periods. A flat or gently drifting MA indicates the range-bound conditions where long mean reversion works best.
 
 ---
 
 ## Indicator Panels
 
-Five sub-charts below the price chart show the indicators driving the strategy. All panels share the same time axis as the price chart and scroll forward with the current bar.
+Five sub-charts below the price chart show the indicator values driving the strategy. All panels share the same time axis as the price chart and scroll forward with the current bar. When **Show setups** is enabled, the same color-coded vertical lines appear on every indicator panel.
 
 ### %B (BB Position)
 
@@ -195,11 +364,13 @@ Five sub-charts below the price chart show the indicators driving the strategy. 
 
 | Reference Line | Value | Meaning |
 |---|---|---|
-| Periwinkle dashed | 1.0 | Upper Bollinger Band — setup territory when above |
-| Magenta dashed | 0.5 | Middle Bollinger Band — target exit threshold |
-| Slate dashed | 0.0 | Lower Bollinger Band |
+| Periwinkle dashed | 1.0 | Upper band — short setup territory when %B > 1 |
+| Magenta dashed | 0.5 | Middle band — target exit threshold |
+| Slate dashed | 0.0 | Lower band — long setup territory when %B < 0 |
 
-**How to read it:** When the cyan line rises above 1.0, the setup condition (price above upper band) is active. When it crosses back below 1.0, that is the trigger bar. The trade targets %B reaching 0.5. Values below 0.0 mean price has extended below the lower band — rare in a healthy mean reversion trade.
+For the Short simulator: when the cyan %B line rises above 1.0, the BB setup condition is active; when it crosses back below 1.0, that is the trigger bar. The trade targets %B reaching 0.5 (middle band).
+
+For the Long simulator: the same logic inverted — %B below 0.0 is setup territory, crossing back above 0.0 is the trigger, and the target is %B reaching 0.5.
 
 ### RSI (14)
 
@@ -207,10 +378,10 @@ The Relative Strength Index measures momentum on a 0–100 scale.
 
 | Reference Line | Value | Meaning |
 |---|---|---|
-| Orange dashed | 70 | Overbought threshold — required for setup |
-| Green dashed | 30 | Oversold threshold |
+| Orange dashed | 70 | Overbought — required for short setup |
+| Green dashed | 30 | Oversold — required for long setup |
 
-RSI must be above 70 for the setup to fire. During a position you can watch RSI fall from overbought back toward neutral — that declining RSI is consistent with a healthy mean reversion in progress.
+The RSI period (default 14) and threshold are both configurable in Advanced settings. During a position, watch RSI move away from the extreme back toward neutral — that declining/recovering RSI is consistent with healthy mean reversion in progress.
 
 ### Stochastic %K (14)
 
@@ -218,10 +389,10 @@ The Stochastic oscillator compares the closing price to the high-low range over 
 
 | Reference Line | Value | Meaning |
 |---|---|---|
-| Orange dashed | 80 | Overbought threshold — required for setup |
-| Green dashed | 20 | Oversold threshold |
+| Orange dashed | 80 | Overbought — required for short setup |
+| Green dashed | 20 | Oversold — required for long setup |
 
-%K must be above 80 for the setup to fire. Like RSI, watch for it to roll back down from overbought during the trade.
+The %K period (default 14) and threshold are configurable. The %D smoothing period is fixed at 3.
 
 ### ADX / DI (14)
 
@@ -229,35 +400,40 @@ The Average Directional Index measures trend strength regardless of direction. T
 
 | Line | Color | Meaning |
 |---|---|---|
-| ADX | Blue | Overall trend strength (0–100). Above 25 = trending. |
-| +DI | Green | Upward directional strength |
-| −DI | Red | Downward directional strength |
-| Reference | Slate dashed | 25 — veto threshold |
+| ADX | Blue | Trend strength 0–100. Above 25 = trending. |
+| +DI | Green | Upward directional movement strength |
+| −DI | Red | Downward directional movement strength |
+| Reference | Slate dashed | adxThreshold (default 25) — the veto cutoff |
 
-**Veto logic:** If `ADX > 25 AND +DI > −DI` when the trigger fires, the trade is skipped. High ADX with upward directional bias means the stock is trending strongly upward — the worst environment for a short reversion trade. When ADX is low or −DI dominates, the veto does not apply.
+**How to use it:** Watch ADX and the DI lines at trigger bars. If ADX is above the reference line AND the DI bias opposes the trade (uptrend for shorts, downtrend for longs), the veto will fire. The most common reason a perfect-looking setup gets blocked is ADX being just above 25 with the wrong DI dominance.
+
+The ADX period is fixed at 14 and not user-configurable.
 
 ### ATR (14)
 
 The Average True Range measures average daily price volatility in dollar terms.
 
-ATR has two roles in this strategy:
+ATR drives two calculations on every entry:
 
-1. **Stop placement** — the stop is set at `entry + 2 × ATR`
-2. **Position sizing** — `riskPerTrade / (2 × ATR)` determines share count
+1. **Stop placement**: `stopPrice = entryPrice ± stopAtrMult × ATR`
+2. **Position sizing**: `shares = floor(riskPerTrade / (stopAtrMult × ATR))`
 
-Higher ATR means wider stops and smaller position size (risk is constant). Watch ATR to understand why some trades take larger or smaller positions.
+Higher ATR = wider stop = fewer shares (risk stays constant at riskPerTrade). Watch ATR to understand why some trades take larger or smaller positions. ATR spikes after earnings releases or major news events will cause position sizes to shrink automatically.
 
 ---
 
 ## Equity Curve
 
-The equity curve shows how account equity changes over the simulation period. Each point represents the account value at the close of that bar.
+The equity curve shows how account equity changes over the simulation period. Each point represents the account value after the bar closes.
 
-- **Green line** — equity is above the starting value
-- **Red line** — equity is below the starting value
-- **Horizontal reference line** — starting equity baseline
+- **Starting value**: $10,000
+- **Green line** — equity is above $10,000
+- **Red line** — equity is below $10,000
+- **Horizontal reference line** — $10,000 baseline
 
-Gaps (flat sections) are normal and reflect bars where no trade is active and equity is unchanged. Sharp drops correspond to stop-loss exits; step-ups correspond to profitable target exits.
+Flat sections reflect bars where no trade is active and equity is unchanged. Sharp downward moves correspond to stop-loss exits; step-up moves correspond to profitable target exits.
+
+If a Starting Position was entered, the equity curve begins with that position already open. Equity remains flat until the initial position exits.
 
 ---
 
@@ -267,46 +443,79 @@ The scrollable log on the lower left records every significant engine decision. 
 
 | Event | Color | Meaning |
 |---|---|---|
-| IDLE | Gray | Scanning; no active condition |
-| SETUP | Yellow | All three setup conditions met on this bar |
-| TRIGGER | Orange | Price closed back below upper band; entry pending |
-| VETO | Red | Trade blocked by ADX/+DI condition |
-| ENTRY | Green | Short position opened at today's open |
-| TARGET | Cyan | Close ≤ middle band; exit pending at next open |
-| TIME_STOP | Purple | Time limit reached; exit pending at next open |
-| STOP | Red | Position closed by stop loss |
-| STOP_GAP | Red | Stop was gapped through (high > stop); closed at stop price |
+| IDLE | Gray | Engine returned to scanning — setup window expired, entry skipped, or position closed |
+| SETUP | Yellow | All active setup conditions met. Detail shows indicator values at the time. |
+| TRIGGER | Orange | Price closed back inside the band; veto check passed; entry pending at next open |
+| VETO | Red | Trigger fired but ADX/DI condition blocked the entry |
+| ENTRY | Green | Position opened at today's open. Detail shows shares, price, stop, and target. |
+| TARGET | Cyan | Target condition met at close; exit queued for next open |
+| TIME_STOP | Purple | `barsHeld ≥ timeStopBars`; exit queued for next open |
+| STOP | Red | Position closed intra-bar by stop loss |
+| STOP_GAP | Red | Position closed on open because bar opened past the stop price |
 | END_OF_TEST | Gray | Open position closed at final bar's close |
-| SKIP_SHARES | Slate | Trade skipped — position size rounded to 0 shares |
-| SKIP_RR | Slate | Trade skipped — reward-to-risk ratio below minimum |
+| SKIP_SHARES | Slate | Entry skipped — `floor(riskPerTrade / stopDistance) = 0`. ATR too large to size a position. |
+| SKIP_RR | Slate | Entry skipped — reward-to-risk ratio below 1.0. The distance from entry to target is less than the distance from entry to stop. A negative R/R value means the entry price already overshot the target (typically caused by a large overnight gap). |
 
-Each entry shows the bar date and a detail message with key prices or values.
+**SETUP detail format:**
+`close 88.42 < LB 90.10, RSI 24.3, %K 14.1, MAslope −0.8%`
+Only the active filters appear in the detail. MAslope is included only when the MA Trend Filter is enabled.
+
+**SETUP restart:** If setup conditions are re-met while already in Awaiting Trigger, the event logs as a SETUP with the prefix "Restart: " and resets the trigger countdown. The original setup date is replaced.
+
+**MA filter silence:** When the MA Trend Filter suppresses a potential setup, no log entry is written. If you are stepping through a period with no setups and the chart shows a steeply sloping gold MA line, the filter is the cause.
+
+**ENTRY initial position format:**
+`Initial position: long 100 @ 150.00, stop 144.20`
 
 ---
 
 ## Trade Table
 
-The table on the lower right shows every completed trade (exits visible at the current bar). Columns:
+The table on the lower right shows every completed trade (exits visible at the current bar).
 
 | Column | Description |
 |---|---|
-| **Entry Date** | Date the short was opened |
-| **Entry Price** | Fill price (open + slippage) |
+| **Entry Date** | Date the position was opened |
+| **Entry Price** | Fill price at entry (`open ± slippage`) |
 | **Exit Date** | Date the position was closed |
-| **Exit Price** | Fill price at close |
+| **Exit Price** | Fill price at exit |
 | **Exit Reason** | Stop / Target / Time / EOT (End of Test) |
-| **Shares** | Number of shares shorted |
-| **Net P&L** | Profit or loss after slippage, commission, borrow costs, and any dividends paid |
+| **Shares** | Number of shares in the position |
+| **Net P&L** | Profit or loss after slippage, commission, borrow costs (shorts only), and dividends |
 
 Net P&L is green for winners and red for losers.
+
+A Starting Position appears as the first row with the entry date set to the first bar of the simulation range and "Initial position" in the detail.
 
 ---
 
 ## Tips for Best Results
 
-- **Use at least 1–2 years of data** — short setups are relatively rare; a larger date range gives you more trade samples for meaningful statistics.
-- **Watch warm-up requirements** — indicators need ~150–200 bars before the first valid reading. The engine silently skips bars without valid indicators, so always leave the start date well after the ticker's listing date.
-- **Step through trades one bar at a time** — use the step forward button on trade entry bars to watch the setup → trigger → entry sequence in the decision log and %B panel simultaneously.
-- **Compare ADX to the veto line** — when ADX is near 25, small changes in +DI vs −DI determine whether a trade fires. This is the most common reason a seemingly perfect setup gets blocked.
-- **ATR spikes after earnings or news** — a large ATR causes small position sizes. This is by design: the strategy automatically reduces risk when volatility is elevated.
-- **Dividends are real costs** — if the stock goes ex-dividend while you hold a short, the dividend amount is charged to your P&L. The decision log does not show a separate dividend event, but it is reflected in the net P&L of the trade.
+**Data range:**
+- Use at least 1–2 years of data. Mean reversion setups are relatively infrequent; a wider range gives more trade samples for meaningful statistics.
+- Always leave the start date well after the ticker's listing date. The 200-period MA requires the most warm-up. If the gold MA line does not appear at the left edge of the price chart, extend your start date earlier or reduce the MA Period in Advanced settings. The warm-up fetch is automatic but requires sufficient history to exist.
+
+**Stepping through trades:**
+- Use the step forward button on trade entry bars to watch the setup → trigger → entry sequence in the decision log and %B panel simultaneously.
+- Step back to the trigger bar and check the ADX / DI panel. ADX near 25 is the most common reason a perfect-looking setup gets vetoed.
+
+**Interpreting the MA Trend Filter:**
+- When running the Long simulator on a strongly trending stock, the MA Trend Filter will suppress most or all setups. This is intentional — in a strong trend the strategy captures only shallow bounces while missing the sustained move.
+- Uncheck **MA Trend Filter** in Setup Filters to see how many setups would have fired without it, then compare the results to understand how much the filter is protecting you.
+- Raise the **MA Slope % Max** threshold (e.g., from 2.0 to 4.0) to allow setups in moderately trending markets.
+
+**Reading setup line colors:**
+- After enabling **Show setups**, white lines indicate setups that did not convert to trades (missed window, vetoed, or still pending); green lines (Long) or purple lines (Short) indicate setups that led to actual entries.
+- A run with mostly white lines means market conditions are frequently blocking the strategy. Check whether it is the trigger window, ADX veto, or MA filter doing the blocking by reviewing the IDLE and VETO events in the decision log.
+
+**Position sizing and ATR:**
+- ATR spikes after earnings or major news events cause the engine to size down or skip positions entirely (SKIP_SHARES). This is the risk management working correctly — wider stops require fewer shares to keep dollar risk constant.
+- Lower the **Stop ATR Mult** to narrow stops and increase share count, but be aware this also increases the probability of stop outs on normal intra-day volatility.
+
+**Starting Position:**
+- Use this to simulate what happens to a position you already hold. The stop is set from ATR at bar 1, so the position is immediately subject to the same exit rules as any strategy-generated trade.
+- The Starting Position competes with the strategy's normal setup scanning — while the initial position is open, no new setups are entered. Once it closes, the engine resumes normal scanning.
+
+**Dividends and borrow costs:**
+- For long positions, dividends received on ex-dividend dates are added to net P&L.
+- For short positions, dividends are charged as a cost, and borrow accrues daily throughout the hold. Neither shows as a separate log event; both are reflected in the trade's Net P&L column.

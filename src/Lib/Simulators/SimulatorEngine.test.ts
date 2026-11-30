@@ -19,6 +19,8 @@ function ind(overrides: Partial<BarIndicators> = {}): BarIndicators {
     plusDI: 15,
     minusDI: 20,
     atr: 2,
+    ma: null,
+    maSlope: null,
     ...overrides,
   };
 }
@@ -46,9 +48,11 @@ const BASE_PARAMS: SimulatorParams = {
   bbStdDev: 2,
   rsiPeriod: 14,
   rsiOverbought: 70,
+  rsiOversold: 30,
   stochFastPeriod: 14,
   stochSlowPeriod: 3,
   stochOverbought: 80,
+  stochOversold: 20,
   useBb: true,
   useRsi: true,
   useStoch: true,
@@ -59,6 +63,12 @@ const BASE_PARAMS: SimulatorParams = {
   atrPeriod: 14,
   stopAtrMult: 2,
   timeStopBars: 10,
+  initialShares: 0,
+  initialPrice: 0,
+  useMaTrend: false,
+  maPeriod: 200,
+  maSlopeLookback: 20,
+  maSlopeThreshold: 2.0,
 };
 
 function makeIndicators(entries: [string, BarIndicators][]): Map<string, BarIndicators> {

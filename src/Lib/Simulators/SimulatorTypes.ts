@@ -10,9 +10,11 @@ export interface SimulatorParams {
   bbStdDev: number;
   rsiPeriod: number;
   rsiOverbought: number;
+  rsiOversold: number;
   stochFastPeriod: number;
   stochSlowPeriod: number;
   stochOverbought: number;
+  stochOversold: number;
   useBb: boolean;
   useRsi: boolean;
   useStoch: boolean;
@@ -23,6 +25,12 @@ export interface SimulatorParams {
   atrPeriod: number;
   stopAtrMult: number;
   timeStopBars: number;
+  initialShares: number;
+  initialPrice: number;
+  useMaTrend: boolean;
+  maPeriod: number;
+  maSlopeLookback: number;
+  maSlopeThreshold: number;
 }
 
 export const DEFAULT_PARAMS: Omit<SimulatorParams, 'ticker' | 'startDate' | 'endDate'> = {
@@ -34,9 +42,11 @@ export const DEFAULT_PARAMS: Omit<SimulatorParams, 'ticker' | 'startDate' | 'end
   bbStdDev: 2,
   rsiPeriod: 14,
   rsiOverbought: 70,
+  rsiOversold: 30,
   stochFastPeriod: 14,
   stochSlowPeriod: 3,
   stochOverbought: 80,
+  stochOversold: 20,
   useBb: true,
   useRsi: true,
   useStoch: true,
@@ -47,6 +57,12 @@ export const DEFAULT_PARAMS: Omit<SimulatorParams, 'ticker' | 'startDate' | 'end
   atrPeriod: 14,
   stopAtrMult: 2,
   timeStopBars: 10,
+  initialShares: 0,
+  initialPrice: 0,
+  useMaTrend: true,
+  maPeriod: 200,
+  maSlopeLookback: 20,
+  maSlopeThreshold: 2.0,
 };
 
 export interface BarIndicators {
@@ -59,6 +75,8 @@ export interface BarIndicators {
   plusDI: number | null;
   minusDI: number | null;
   atr: number | null;
+  ma: number | null;
+  maSlope: number | null;
 }
 
 export interface AdjBar {

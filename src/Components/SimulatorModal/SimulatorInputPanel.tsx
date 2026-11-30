@@ -16,6 +16,8 @@ export default function SimulatorInputPanel({ onRun, loading }: Props) {
   const [slippage, setSlippage] = useState(DEFAULT_PARAMS.slippage);
   const [commission, setCommission] = useState(DEFAULT_PARAMS.commission);
   const [borrowRate, setBorrowRate] = useState(DEFAULT_PARAMS.borrowRateAnnual * 100);
+  const [initialShares, setInitialShares] = useState(0);
+  const [initialPrice, setInitialPrice] = useState(0);
   const [useBb, setUseBb] = useState(DEFAULT_PARAMS.useBb);
   const [useRsi, setUseRsi] = useState(DEFAULT_PARAMS.useRsi);
   const [useStoch, setUseStoch] = useState(DEFAULT_PARAMS.useStoch);
@@ -48,9 +50,11 @@ export default function SimulatorInputPanel({ onRun, loading }: Props) {
       bbStdDev: DEFAULT_PARAMS.bbStdDev,
       rsiPeriod,
       rsiOverbought,
+      rsiOversold: DEFAULT_PARAMS.rsiOversold,
       stochFastPeriod,
       stochSlowPeriod: DEFAULT_PARAMS.stochSlowPeriod,
       stochOverbought,
+      stochOversold: DEFAULT_PARAMS.stochOversold,
       useBb,
       useRsi,
       useStoch,
@@ -61,6 +65,12 @@ export default function SimulatorInputPanel({ onRun, loading }: Props) {
       atrPeriod,
       stopAtrMult,
       timeStopBars,
+      initialShares,
+      initialPrice,
+      useMaTrend: false,
+      maPeriod: DEFAULT_PARAMS.maPeriod,
+      maSlopeLookback: DEFAULT_PARAMS.maSlopeLookback,
+      maSlopeThreshold: DEFAULT_PARAMS.maSlopeThreshold,
     });
   };
 
@@ -115,6 +125,24 @@ export default function SimulatorInputPanel({ onRun, loading }: Props) {
         <label className={labelCls}>Borrow Rate (% / yr)</label>
         <input type="number" className={inputCls} value={borrowRate} step="0.5"
           onChange={e => setBorrowRate(Number(e.target.value))} min={0} />
+      </div>
+
+      <div>
+        <div className="text-xs text-slate-400 mb-1">Starting Position (optional)</div>
+        <div className="grid grid-cols-2 gap-2">
+          <div>
+            <label className={labelCls}>Shares</label>
+            <input type="number" className={inputCls} value={initialShares || ''}
+              placeholder="0" min={0}
+              onChange={e => setInitialShares(Number(e.target.value))} />
+          </div>
+          <div>
+            <label className={labelCls}>@ Price ($)</label>
+            <input type="number" className={inputCls} value={initialPrice || ''}
+              placeholder="0.00" min={0} step="0.01"
+              onChange={e => setInitialPrice(Number(e.target.value))} />
+          </div>
+        </div>
       </div>
 
       <div>

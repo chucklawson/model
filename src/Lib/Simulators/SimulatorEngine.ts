@@ -106,6 +106,26 @@ export function runSimulation(
   let pendingBorrow = 0;
   let pendingDividend = 0;
 
+  if (params.initialShares > 0 && params.initialPrice > 0 && bars.length > 0) {
+    const ind0 = indicators.get(bars[0].date);
+    if (ind0 && ind0.atr !== null && ind0.atr > 0) {
+      const stopPrice = params.initialPrice + params.stopAtrMult * ind0.atr;
+      state = {
+        phase: 'openPosition',
+        entryDate: bars[0].date,
+        entryIndex: 0,
+        entryPrice: params.initialPrice,
+        stopPrice,
+        shares: params.initialShares,
+        midBand: ind0.middleBand,
+        barsHeld: 1,
+        pendingExit: null,
+      };
+      addLog(logEntries, 0, bars[0].date, 'ENTRY',
+        `Initial position: short ${params.initialShares} @ ${params.initialPrice.toFixed(2)}, stop ${stopPrice.toFixed(2)}`);
+    }
+  }
+
   for (let i = 0; i < bars.length; i++) {
     const bar = bars[i];
     const ind = indicators.get(bar.date);
@@ -117,10 +137,11 @@ export function runSimulation(
         addLog(logEntries, i, bar.date, 'IDLE', 'Last bar reached; skipping pending entry');
         state = { phase: 'idle' };
       } else {
-        const { midBand, atr } = state;
+        const midBand: number = state.midBand;
+        const atr: number = state.atr;
         const entryPrice = bar.open + params.slippage;
-        const stopDist = params.stopAtrMult * atr;
-        const stopPrice = entryPrice + stopDist;
+        const stopDist: number = params.stopAtrMult * atr;
+        const stopPrice: number = entryPrice + stopDist;
         const shares = Math.floor(params.riskPerTrade / stopDist);
 
         if (shares === 0) {
@@ -235,7 +256,7 @@ export function runSimulation(
 
     // ── 3. AWAITING TRIGGER ───────────────────────────────────────────────
     if (state.phase === 'awaitingTrigger') {
-      const st = state;
+      const st: Extract<SimPhase, { phase: 'awaitingTrigger' }> = state;
 
       if (!ind) {
         equityCurve.push({ date: bar.date, equity });
