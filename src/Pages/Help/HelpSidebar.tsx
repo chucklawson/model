@@ -52,6 +52,7 @@ export default function HelpSidebar({
         { id: 'features/portfolio-management', label: 'Portfolio Management' },
         { id: 'features/research-tools', label: 'Research Tools' },
         { id: 'features/calculators', label: 'Calculators' },
+        { id: 'features/simulators', label: 'Trade Simulators' },
         { id: 'features/key-metrics', label: 'Key Metrics' },
         { id: 'features/flexible-portfolio', label: 'Portfolio Visualization' },
         { id: 'features/historical-dividends', label: 'Historical Dividends' },

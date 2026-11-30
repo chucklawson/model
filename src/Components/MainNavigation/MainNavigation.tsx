@@ -25,6 +25,7 @@ function MainNavigation({ signOut }: MainNavigationProps){
               <Tab pagePath='/research' tabImage = {clipboard} tabText='News' tabWidth='165px'/>
               <Tab pagePath='/keymetrics' tabImage={statistics} tabText='Key Metrics' tabWidth='190px'/>
               <Tab pagePath='/calculators' tabImage={math} tabText='Calculators' tabWidth='185px'/>
+              <Tab pagePath='/simulators' tabImage={robot} tabText='Simulators' tabWidth='185px'/>
               <Tab pagePath='/historicaldividendentries' tabImage = {budget} tabText='Dividends' tabWidth='185px'/>
               <Tab pagePath='/help' tabImage={clipboard} tabText='Help' tabWidth='145px'/>
               <Tab pagePath='/settings' tabImage={clipboard} tabText='Settings' tabWidth='160px'/>

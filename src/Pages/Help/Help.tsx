@@ -11,6 +11,7 @@ import firstTimeSetupMd from '../../../docs/getting-started/first-time-setup.md?
 import portfolioManagementMd from '../../../docs/features/portfolio-management.md?raw';
 import researchToolsMd from '../../../docs/features/research-tools.md?raw';
 import calculatorsMd from '../../../docs/features/calculators.md?raw';
+import simulatorsMd from '../../../docs/features/simulators.md?raw';
 import keyMetricsMd from '../../../docs/features/key-metrics.md?raw';
 import flexiblePortfolioMd from '../../../docs/features/flexible-portfolio.md?raw';
 import historicalDividendsMd from '../../../docs/features/historical-dividends.md?raw';
@@ -43,6 +44,7 @@ export default function Help() {
     'features/portfolio-management': portfolioManagementMd,
     'features/research-tools': researchToolsMd,
     'features/calculators': calculatorsMd,
+    'features/simulators': simulatorsMd,
     'features/key-metrics': keyMetricsMd,
     'features/flexible-portfolio': flexiblePortfolioMd,
     'features/historical-dividends': historicalDividendsMd,

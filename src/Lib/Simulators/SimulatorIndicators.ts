@@ -1,0 +1,119 @@
+import BollingerBands from '../ChartData/BollingerBands';
+import RSIChartEntries from '../ChartData/RSIChartEntries';
+import StochasticChartEntries from '../ChartData/StochasticChartEntries';
+import ATRAndADXChartEntries from '../ChartData/ATRAndADXChartEntries';
+import type HistoricalPriceFull_V3 from '../HistoricalPriceFull_V3';
+import type { BarIndicators, SimulatorParams } from './SimulatorTypes';
+
+/**
+ * Compute all indicator values for every bar in `displayRange` using
+ * `warmupPlusDisplay` for seeding. Both arrays must be chronological (oldest first).
+ * Returns a Map keyed by date string.
+ */
+export function computeIndicators(
+  warmupPlusDisplay: HistoricalPriceFull_V3[],
+  displayRange: HistoricalPriceFull_V3[],
+  params: SimulatorParams
+): Map<string, BarIndicators> {
+  const result = new Map<string, BarIndicators>();
+
+  if (displayRange.length === 0 || warmupPlusDisplay.length === 0) {
+    return result;
+  }
+
+  // ── Bollinger Bands ──────────────────────────────────────────────────────
+  const bbCalc = new BollingerBands(displayRange, warmupPlusDisplay, params.bbPeriod);
+  const bbData = bbCalc.generateBollingerBands();
+
+  // ── RSI ──────────────────────────────────────────────────────────────────
+  const rsiCalc = new RSIChartEntries(displayRange, warmupPlusDisplay, params.rsiPeriod);
+  const rsiData = rsiCalc.generateRsiValues();
+
+  // ── Stochastic (%K = fast, %D = slow) ────────────────────────────────────
+  const stochCalc = new StochasticChartEntries(
+    displayRange, warmupPlusDisplay,
+    params.stochSlowPeriod, params.stochFastPeriod
+  );
+  const stochData = stochCalc.generateStochasticValues();
+
+  // ── ATR + ADX + DI ───────────────────────────────────────────────────────
+  const atrAdxCalc = new ATRAndADXChartEntries(displayRange, warmupPlusDisplay, params.atrPeriod);
+  const atrAdxData = atrAdxCalc.generateATRAndADXValues();
+
+  // ── Build lookup maps for each indicator ─────────────────────────────────
+  const bbMap = new Map<string, { upper: number; middle: number; lower: number }>();
+  if (bbData) {
+    for (const pt of bbData) {
+      bbMap.set(pt.date, {
+        upper: pt.upperBandValue,
+        middle: pt.movingAverage,
+        lower: pt.lowerBandValue,
+      });
+    }
+  }
+
+  const rsiMap = new Map<string, number>();
+  if (rsiData) {
+    for (const pt of rsiData) {
+      rsiMap.set(pt.dateOfClose, pt.rsiValue);
+    }
+  }
+
+  const stochMap = new Map<string, number>();
+  if (stochData) {
+    for (const pt of stochData) {
+      stochMap.set(pt.dateOfClose, pt.fastSstochasticValue);
+    }
+  }
+
+  const atrMap = new Map<string, { atr: number | null; adx: number | null; plusDI: number | null; minusDI: number | null }>();
+  if (atrAdxData) {
+    for (const pt of atrAdxData) {
+      atrMap.set(pt.dateOfClose, {
+        atr: pt.atrValue,
+        adx: pt.adxValue,
+        plusDI: pt.plusDI,
+        minusDI: pt.minusDI,
+      });
+    }
+  }
+
+  // ── Merge into BarIndicators for each display-range bar ──────────────────
+  for (const bar of displayRange) {
+    const bb = bbMap.get(bar.date);
+    if (!bb) continue; // skip bars with no Bollinger data (shouldn't happen with enough warm-up)
+
+    const atr = atrMap.get(bar.date);
+    result.set(bar.date, {
+      upperBand: bb.upper,
+      middleBand: bb.middle,
+      lowerBand: bb.lower,
+      rsi: rsiMap.get(bar.date) ?? null,
+      stochK: stochMap.get(bar.date) ?? null,
+      adx: atr?.adx ?? null,
+      plusDI: atr?.plusDI ?? null,
+      minusDI: atr?.minusDI ?? null,
+      atr: atr?.atr ?? null,
+    });
+  }
+
+  return result;
+}
+
+/**
+ * Convert raw FMP HistoricalPriceFull_V3[] to split-adjusted OHLCV.
+ * FMP returns unadjusted open/high/low/close alongside adjClose.
+ * We scale O/H/L by the same ratio so the full bar is consistent.
+ */
+export function applyAdjustment(raw: HistoricalPriceFull_V3[]): HistoricalPriceFull_V3[] {
+  return raw.map(bar => {
+    const ratio = bar.close > 0 ? bar.adjClose / bar.close : 1;
+    return {
+      ...bar,
+      open: bar.open * ratio,
+      high: bar.high * ratio,
+      low: bar.low * ratio,
+      close: bar.adjClose,
+    };
+  });
+}

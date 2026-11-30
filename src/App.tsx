@@ -10,6 +10,7 @@ import FlexiblePortfolio from "./Pages/FlexiblePortfolio/FlexiblePortfolio";
 import Research from "./Pages/Research/Research";
 import KeyMetrics from "./Pages/KeyMetrics/KeyMetrics";
 import Calculators from "./Pages/Calculators/Calculators";
+import Simulators from "./Pages/Simulators/Simulators";
 import SettingsPage from "./Pages/Settings/Settings";
 import Help from "./Pages/Help/Help";
 import ErrorBoundary from "./Components/ErrorBoundary/ErrorBoundary";
@@ -32,6 +33,7 @@ function App() {
               {path: '/research', element: <Research/>},
               {path: '/keymetrics', element: <KeyMetrics/>},
               {path: '/calculators', element: <Calculators/>},
+              {path: '/simulators', element: <Simulators/>},
               {path: '/historicaldividendentries', element: <HistoricalDividends/>},
               {path: '/help', element: <Help/>},
               {path: '/settings', element: <SettingsPage/>},

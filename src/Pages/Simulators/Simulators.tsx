@@ -1,0 +1,69 @@
+import { useState, useEffect } from 'react';
+import { Activity } from 'lucide-react';
+import ShortMeanReversionModal from '../../Components/SimulatorModal/ShortMeanReversionModal';
+
+function Simulators() {
+  const [showShortMeanReversion, setShowShortMeanReversion] = useState(false);
+
+  useEffect(() => {
+    document.title = 'Simulators';
+  }, []);
+
+  return (
+    <div className="min-h-screen bg-gradient-to-br from-slate-900 via-cyan-900 to-slate-900 p-6">
+      <header className="bg-gradient-to-r from-cyan-100 to-teal-100 rounded-lg shadow-md p-6 mb-6">
+        <h1 className="text-3xl font-bold text-cyan-700 flex items-center gap-3">
+          <Activity size={32} />
+          Trade Simulators
+        </h1>
+        <p className="text-slate-600 mt-2">
+          Back-test strategies bar by bar with play, pause, and step controls
+        </p>
+      </header>
+
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-7xl mx-auto">
+
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-cyan-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-cyan-100 p-3 rounded-lg">
+              <Activity className="text-cyan-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">Short Mean Reversion</h3>
+              <span className="text-xs text-cyan-600 font-semibold">STRATEGY TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Short stocks when price breaks above Bollinger Bands with confirming
+            RSI and Stochastic overbought signals. Covers at the middle band.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• Bollinger Bands + RSI + Stochastic setup</li>
+            <li>• ADX trend veto on trigger bar</li>
+            <li>• ATR-based position sizing and stop</li>
+            <li>• Play / pause / step playback with speed control</li>
+          </ul>
+
+          <button
+            onClick={() => setShowShortMeanReversion(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-cyan-600 to-teal-600 text-white
+                       rounded-lg font-bold hover:from-cyan-700 hover:to-teal-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Simulator
+          </button>
+        </div>
+
+      </div>
+
+      {showShortMeanReversion && (
+        <ShortMeanReversionModal onClose={() => setShowShortMeanReversion(false)} />
+      )}
+    </div>
+  );
+}
+
+export default Simulators;
