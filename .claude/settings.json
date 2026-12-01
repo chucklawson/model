@@ -1,0 +1,34 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npx tsc --noEmit 2>&1)",
+      "Bash(npx tsc -b --noEmit 2>&1)",
+      "Bash(aws sts get-caller-identity *)",
+      "Bash(aws dynamodb scan *)",
+      "Bash(aws dynamodb list-tables *)",
+      "Bash(aws dynamodb describe-table *)",
+      "Bash(aws appsync get-introspection-schema *)",
+      "Bash(aws appsync list-graphql-apis *)",
+      "Bash(aws appsync get-schema-creation-status *)",
+      "Bash(aws cloudformation describe-stacks *)",
+      "Bash(aws cloudformation describe-stack-events *)",
+      "Bash(aws cloudformation get-template *)",
+      "Bash(aws cloudformation list-stacks *)",
+      "Bash(aws amplify get-app *)",
+      "Bash(aws amplify get-job *)",
+      "Bash(aws amplify list-apps *)",
+      "Bash(aws amplify list-branches *)",
+      "Bash(aws amplify list-jobs *)",
+      "Bash(aws amplify get-branch *)",
+      "Bash(aws lambda get-function *)",
+      "Bash(aws lambda get-function-configuration *)",
+      "Bash(aws lambda get-function-url-config *)",
+      "Bash(aws lambda list-functions *)",
+      "Bash(aws sns get-sms-sandbox-account-status *)",
+      "Bash(aws sns get-sms-attributes *)",
+      "Bash(aws sns list-origination-numbers *)",
+      "Bash(aws iam get-role *)",
+      "Bash(aws ssm get-parameter *)"
+    ]
+  }
+}
