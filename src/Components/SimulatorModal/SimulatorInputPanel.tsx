@@ -43,6 +43,7 @@ export default function SimulatorInputPanel({ onRun, onMaximizeProfit, loading, 
   // Advanced params
   const [emaPeriod, setEmaPeriod] = useState(DEFAULT_PARAMS.emaPeriod);
   const [emaSlopeThreshold, setEmaSlopeThreshold] = useState(DEFAULT_PARAMS.emaSlopeThreshold);
+  const [emaSlopeExitThreshold, setEmaSlopeExitThreshold] = useState(DEFAULT_PARAMS.emaSlopeExitThreshold);
   const [bbPeriod, setBbPeriod] = useState(DEFAULT_PARAMS.bbPeriod);
   const [rsiPeriod, setRsiPeriod] = useState(DEFAULT_PARAMS.rsiPeriod);
   const [rsiOverbought, setRsiOverbought] = useState(DEFAULT_PARAMS.rsiOverbought);
@@ -101,6 +102,7 @@ export default function SimulatorInputPanel({ onRun, onMaximizeProfit, loading, 
       useEma,
       emaPeriod,
       emaSlopeThreshold,
+      emaSlopeExitThreshold,
     };
   };
 
@@ -238,6 +240,11 @@ export default function SimulatorInputPanel({ onRun, onMaximizeProfit, loading, 
               <label className={labelCls}>EMA Slope Thresh</label>
               <input type="number" className={inputCls} value={emaSlopeThreshold} step="0.1" min={0}
                 onChange={e => setEmaSlopeThreshold(Number(e.target.value))} />
+            </div>
+            <div>
+              <label className={labelCls}>EMA Exit Slope</label>
+              <input type="number" className={inputCls} value={emaSlopeExitThreshold} step="0.1"
+                onChange={e => setEmaSlopeExitThreshold(Number(e.target.value))} />
             </div>
             <div>
               <label className={labelCls}>BB Period</label>

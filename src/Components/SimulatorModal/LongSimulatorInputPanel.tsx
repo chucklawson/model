@@ -105,6 +105,7 @@ export default function LongSimulatorInputPanel({ onRun, onMaximizeProfit, loadi
       useEma,
       emaPeriod,
       emaSlopeThreshold,
+      emaSlopeExitThreshold: DEFAULT_PARAMS.emaSlopeExitThreshold,
     };
   };
 

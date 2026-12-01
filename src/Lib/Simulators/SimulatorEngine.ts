@@ -244,9 +244,17 @@ export function runSimulation(
       // No exit: set pending exit if conditions met at close
       if (ind) {
         if (pos.pendingExit === null && bar.close <= ind.middleBand) {
-          pos.pendingExit = 'target';
-          addLog(logEntries, i, bar.date, 'TARGET',
-            `Close ${bar.close.toFixed(2)} <= midBand ${ind.middleBand.toFixed(2)}; will exit next open`);
+          const slopeExitOk = !params.useEma
+            || ind.emaSlope == null
+            || ind.emaSlope >= params.emaSlopeExitThreshold;
+          if (slopeExitOk) {
+            pos.pendingExit = 'target';
+            addLog(logEntries, i, bar.date, 'TARGET',
+              `Close ${bar.close.toFixed(2)} <= midBand ${ind.middleBand.toFixed(2)}; will exit next open`);
+          } else {
+            addLog(logEntries, i, bar.date, 'VETO',
+              `At midBand but EMA slope ${ind.emaSlope?.toFixed(3)} < ${params.emaSlopeExitThreshold} — holding short`);
+          }
         } else if (pos.pendingExit === null && pos.barsHeld >= params.timeStopBars) {
           pos.pendingExit = 'time_stop';
           addLog(logEntries, i, bar.date, 'TIME_STOP',
