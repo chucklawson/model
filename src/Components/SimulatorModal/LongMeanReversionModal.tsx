@@ -15,24 +15,21 @@ import SimulatorDecisionLog from './SimulatorDecisionLog';
 import SimulatorSummary from './SimulatorSummary';
 import SimulatorStateDisplay from './SimulatorStateDisplay';
 
-function computeSetupLines(
+const EXIT_EVENTS = new Set(['STOP', 'STOP_GAP', 'TARGET', 'TIME_STOP', 'END_OF_TEST']);
+
+function computeEventLines(
   log: LogEntry[],
   currentIndex: number,
-  entryColor: string
 ): { date: string; color: string }[] {
   const colorMap = new Map<string, string>();
-  let pendingSetupDate: string | null = null;
   for (const entry of log) {
     if (entry.barIndex > currentIndex) break;
-    if (entry.event === 'SETUP') {
-      if (pendingSetupDate !== null) colorMap.set(pendingSetupDate, '#ffffff');
-      pendingSetupDate = entry.date;
-      colorMap.set(entry.date, '#ffffff');
-    } else if (entry.event === 'ENTRY' && pendingSetupDate !== null) {
-      colorMap.set(pendingSetupDate, entryColor);
-      pendingSetupDate = null;
-    } else if ((entry.event === 'IDLE' || entry.event === 'VETO') && pendingSetupDate !== null) {
-      pendingSetupDate = null;
+    if (entry.event === 'TRIGGER') {
+      if (!colorMap.has(entry.date)) colorMap.set(entry.date, '#ffffff');
+    } else if (entry.event === 'ENTRY') {
+      colorMap.set(entry.date, '#22c55e');
+    } else if (EXIT_EVENTS.has(entry.event)) {
+      colorMap.set(entry.date, '#a855f7');
     }
   }
   return Array.from(colorMap.entries()).map(([date, color]) => ({ date, color }));
@@ -145,7 +142,7 @@ export default function LongMeanReversionModal({ onClose }: Props) {
 
   const totalBars = result?.bars.length ?? 0;
   const setupLines = showSetupLines && result
-    ? computeSetupLines(result.log, currentIndex, '#22c55e')
+    ? computeEventLines(result.log, currentIndex)
     : [];
 
   return (
