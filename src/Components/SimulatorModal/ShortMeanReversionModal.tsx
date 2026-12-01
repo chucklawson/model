@@ -4,6 +4,8 @@ import type { SimulatorParams, SimResult, LogEntry } from '../../Lib/Simulators/
 import type { AdjBar } from '../../Lib/Simulators/SimulatorTypes';
 import { runSimulation } from '../../Lib/Simulators/SimulatorEngine';
 import { computeIndicators } from '../../Lib/Simulators/SimulatorIndicators';
+import { runOptimizer } from '../../Lib/Simulators/SimulatorOptimizer';
+import type { OptimizerResult } from '../../Lib/Simulators/SimulatorOptimizer';
 import { useSimulatorData } from '../../hooks/useSimulatorData';
 import SimulatorInputPanel from './SimulatorInputPanel';
 import SimulatorControls from './SimulatorControls';
@@ -53,9 +55,14 @@ export default function ShortMeanReversionModal({ onClose }: Props) {
   const [simDurationMs, setSimDurationMs] = useState<number | null>(null);
   const [playDurationMs, setPlayDurationMs] = useState<number | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
+  const [isOptimizing, setIsOptimizing] = useState(false);
+  const [optimizerProgress, setOptimizerProgress] = useState({ done: 0, total: 0 });
+  const [optimizerResults, setOptimizerResults] = useState<OptimizerResult[] | null>(null);
+  const [optimizerToggles, setOptimizerToggles] = useState<SimulatorParams | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const runStartRef = useRef<number | null>(null);
   const playStartRef = useRef<number | null>(null);
+  const optimizeAfterFetchRef = useRef(false);
 
   // Run the engine whenever data arrives for the submitted params
   useEffect(() => {
@@ -86,6 +93,24 @@ export default function ShortMeanReversionModal({ onClose }: Props) {
         close: b.close,
         volume: b.volume,
       }));
+
+      if (optimizeAfterFetchRef.current) {
+        optimizeAfterFetchRef.current = false;
+        runOptimizer(adjBars, indicators, dividends, currentParams, false, (done, total) => {
+          setOptimizerProgress({ done, total });
+        }).then(results => {
+          setOptimizerResults(results);
+          setIsOptimizing(false);
+          if (results.length > 0) {
+            setOptimizerToggles(results[0].params);
+            setCurrentParams(results[0].params);
+          }
+        }).catch(err => {
+          setRunError(err instanceof Error ? err.message : 'Optimizer error');
+          setIsOptimizing(false);
+        });
+        return;
+      }
 
       const simResult = runSimulation(adjBars, indicators, dividends, currentParams);
       const totalMs = runStartRef.current !== null
@@ -138,6 +163,17 @@ export default function ShortMeanReversionModal({ onClose }: Props) {
     fetch(params.ticker, params.startDate, params.endDate);
   }, [fetch]);
 
+  const handleMaximizeProfit = useCallback((params: SimulatorParams) => {
+    optimizeAfterFetchRef.current = true;
+    setCurrentParams(params);
+    setResult(null);
+    setOptimizerResults(null);
+    setIsOptimizing(true);
+    setOptimizerProgress({ done: 0, total: 0 });
+    runStartRef.current = performance.now();
+    fetch(params.ticker, params.startDate, params.endDate);
+  }, [fetch]);
+
   const handleReset = useCallback(() => {
     setIsPlaying(false);
     setCurrentIndex(0);
@@ -165,7 +201,13 @@ export default function ShortMeanReversionModal({ onClose }: Props) {
 
           {/* Left: Input panel */}
           <div className="overflow-y-auto flex-shrink-0 p-3">
-            <SimulatorInputPanel onRun={handleRun} loading={loading} />
+            <SimulatorInputPanel
+              onRun={handleRun}
+              onMaximizeProfit={handleMaximizeProfit}
+              loading={loading}
+              optimizing={isOptimizing}
+              optimizerToggles={optimizerToggles}
+            />
           </div>
 
           {/* Right: Charts + controls */}
@@ -180,6 +222,82 @@ export default function ShortMeanReversionModal({ onClose }: Props) {
             {loading && (
               <div className="bg-slate-800 rounded-lg px-4 py-3 text-slate-400 text-sm">
                 Fetching price data…
+              </div>
+            )}
+
+            {/* Optimizer progress */}
+            {isOptimizing && (
+              <div className="bg-slate-800 rounded-lg px-4 py-3 text-sm flex-shrink-0">
+                <div className="flex justify-between text-slate-300 mb-1.5">
+                  <span>Optimizing… {optimizerProgress.done} / {optimizerProgress.total} combinations</span>
+                </div>
+                <div className="w-full bg-slate-700 rounded-full h-2">
+                  <div
+                    className="bg-amber-400 h-2 rounded-full transition-all"
+                    style={{ width: optimizerProgress.total > 0 ? `${(optimizerProgress.done / optimizerProgress.total) * 100}%` : '0%' }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {/* Optimizer results */}
+            {optimizerResults && !isOptimizing && (
+              <div className="bg-slate-800 rounded-lg p-3 text-xs flex-shrink-0">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-amber-300 font-bold">
+                    Optimizer Results — {optimizerResults.length} combinations tested
+                  </span>
+                  <button
+                    onClick={() => setOptimizerResults(null)}
+                    className="text-slate-400 hover:text-white px-2 py-0.5 rounded hover:bg-slate-700 transition-colors"
+                  >
+                    Close
+                  </button>
+                </div>
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="text-slate-400 border-b border-slate-700">
+                      <th className="pb-1 pr-3">BB</th>
+                      <th className="pb-1 pr-3">RSI</th>
+                      <th className="pb-1 pr-3">Stch</th>
+                      <th className="pb-1 pr-3">ADX</th>
+                      <th className="pb-1 pr-3">EMA</th>
+                      <th className="pb-1 pr-3 text-right">Net P&amp;L</th>
+                      <th className="pb-1 pr-3 text-right">Trades</th>
+                      <th className="pb-1"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {optimizerResults.slice(0, 5).map((r, i) => (
+                      <tr key={i} className={`border-b border-slate-700/50 ${i === 0 ? 'text-amber-200' : 'text-slate-300'}`}>
+                        <td className="py-1 pr-3">{r.params.useBb ? '✓' : '✗'}</td>
+                        <td className="py-1 pr-3">{r.params.useRsi ? '✓' : '✗'}</td>
+                        <td className="py-1 pr-3">{r.params.useStoch ? '✓' : '✗'}</td>
+                        <td className="py-1 pr-3">{r.params.useAdxVeto ? '✓' : '✗'}</td>
+                        <td className="py-1 pr-3">{r.params.useEma ? '✓' : '✗'}</td>
+                        <td className={`py-1 pr-3 text-right font-mono ${r.totalNetPnl >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                          {r.totalNetPnl >= 0 ? '+' : ''}{r.totalNetPnl.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                        </td>
+                        <td className="py-1 pr-3 text-right">{r.tradeCount}</td>
+                        <td className="py-1">
+                          {i === 0 ? (
+                            <span className="text-amber-400">← applied</span>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                setOptimizerToggles(r.params);
+                                setCurrentParams(r.params);
+                              }}
+                              className="text-cyan-400 hover:text-cyan-200 px-1.5 py-0.5 rounded hover:bg-slate-700 transition-colors"
+                            >
+                              Apply
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
 

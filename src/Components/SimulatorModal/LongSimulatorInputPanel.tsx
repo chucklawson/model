@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { SimulatorParams } from '../../Lib/Simulators/SimulatorTypes';
 import { DEFAULT_PARAMS } from '../../Lib/Simulators/SimulatorTypes';
@@ -17,10 +17,13 @@ const DATES = defaultDates();
 
 interface Props {
   onRun: (params: SimulatorParams) => void;
+  onMaximizeProfit: (params: SimulatorParams) => void;
   loading: boolean;
+  optimizing?: boolean;
+  optimizerToggles?: SimulatorParams | null;
 }
 
-export default function LongSimulatorInputPanel({ onRun, loading }: Props) {
+export default function LongSimulatorInputPanel({ onRun, onMaximizeProfit, loading, optimizing, optimizerToggles }: Props) {
   const [ticker, setTicker] = useState('');
   const [startDate, setStartDate] = useState(DATES.start);
   const [endDate, setEndDate] = useState(DATES.end);
@@ -54,9 +57,19 @@ export default function LongSimulatorInputPanel({ onRun, loading }: Props) {
   const [maSlopeLookback, setMaSlopeLookback] = useState(DEFAULT_PARAMS.maSlopeLookback);
   const [maSlopeThreshold, setMaSlopeThreshold] = useState(DEFAULT_PARAMS.maSlopeThreshold);
 
-  const handleRun = () => {
-    if (!ticker.trim() || !startDate || !endDate) return;
-    onRun({
+  useEffect(() => {
+    if (!optimizerToggles) return;
+    setUseBb(optimizerToggles.useBb);
+    setUseRsi(optimizerToggles.useRsi);
+    setUseStoch(optimizerToggles.useStoch);
+    setUseAdxVeto(optimizerToggles.useAdxVeto);
+    setUseMaTrend(optimizerToggles.useMaTrend);
+    setUseEma(optimizerToggles.useEma);
+  }, [optimizerToggles]);
+
+  const buildParams = (): SimulatorParams | null => {
+    if (!ticker.trim() || !startDate || !endDate) return null;
+    return {
       ticker: ticker.trim().toUpperCase(),
       startDate,
       endDate,
@@ -92,7 +105,19 @@ export default function LongSimulatorInputPanel({ onRun, loading }: Props) {
       useEma,
       emaPeriod,
       emaSlopeThreshold,
-    });
+    };
+  };
+
+  const handleRun = () => {
+    const params = buildParams();
+    if (!params) return;
+    onRun(params);
+  };
+
+  const handleMaximizeProfit = () => {
+    const params = buildParams();
+    if (!params) return;
+    onMaximizeProfit(params);
   };
 
   const inputCls = 'w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-cyan-400';
@@ -288,11 +313,20 @@ export default function LongSimulatorInputPanel({ onRun, loading }: Props) {
 
       <button
         onClick={handleRun}
-        disabled={loading || !ticker.trim()}
+        disabled={loading || optimizing || !ticker.trim()}
         className="mt-1 px-4 py-2 bg-cyan-600 hover:bg-cyan-700 disabled:bg-slate-600
                    disabled:cursor-not-allowed text-white font-bold rounded-lg transition-colors text-sm"
       >
         {loading ? 'Loading data…' : 'Run Simulation'}
+      </button>
+
+      <button
+        onClick={handleMaximizeProfit}
+        disabled={loading || optimizing || !ticker.trim()}
+        className="px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:bg-slate-600
+                   disabled:cursor-not-allowed text-white font-bold rounded-lg transition-colors text-sm"
+      >
+        {optimizing ? 'Optimizing…' : 'Maximize Profit'}
       </button>
     </div>
   );

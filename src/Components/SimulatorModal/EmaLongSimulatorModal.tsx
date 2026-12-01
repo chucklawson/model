@@ -30,7 +30,9 @@ function computeEventLines(
     } else if (entry.event === 'ENTRY') {
       colorMap.set(entry.date, '#22c55e');
     } else if (EXIT_EVENTS.has(entry.event)) {
-      colorMap.set(entry.date, '#a855f7');
+      if (colorMap.get(entry.date) !== '#22c55e') {
+        colorMap.set(entry.date, '#a855f7');
+      }
     }
   }
   return Array.from(colorMap.entries()).map(([date, color]) => ({ date, color }));
