@@ -24,6 +24,10 @@ export default function SimulatorSummary({ result, currentIndex }: Props) {
   const pnlColor = summary.totalNetPnl >= 0 ? 'text-green-400' : 'text-red-400';
   const equityNow = visibleEquity.at(-1)?.equity ?? result.startingEquity;
 
+  const startClose = result.bars[0]?.close ?? 0;
+  const currentClose = result.bars[currentIndex]?.close ?? startClose;
+  const tickerReturn = startClose > 0 ? (currentClose - startClose) / startClose * 100 : 0;
+
   return (
     <div className="bg-slate-800 rounded-lg px-4 py-2 flex gap-6 flex-wrap justify-center">
       <Stat label="Trades" value={String(summary.tradeCount)} />
@@ -42,6 +46,9 @@ export default function SimulatorSummary({ result, currentIndex }: Props) {
       <Stat label="Equity"
         value={`$${equityNow.toFixed(0)}`}
         color={equityNow >= result.startingEquity ? 'text-green-400' : 'text-red-400'} />
+      <Stat label="Ticker Return"
+        value={`${tickerReturn >= 0 ? '+' : ''}${tickerReturn.toFixed(1)}%`}
+        color={tickerReturn >= 0 ? 'text-green-400' : 'text-red-400'} />
     </div>
   );
 }

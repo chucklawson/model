@@ -3,6 +3,18 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { EmaSimulatorParams } from '../../Lib/Simulators/EmaSimulatorTypes';
 import { EMA_DEFAULT_PARAMS } from '../../Lib/Simulators/EmaSimulatorTypes';
 
+function defaultDates() {
+  const end = new Date();
+  const start = new Date();
+  start.setFullYear(end.getFullYear() - 2);
+  return {
+    start: start.toISOString().slice(0, 10),
+    end: end.toISOString().slice(0, 10),
+  };
+}
+
+const DATES = defaultDates();
+
 interface Props {
   onRun: (params: EmaSimulatorParams) => void;
   loading: boolean;
@@ -10,8 +22,8 @@ interface Props {
 
 export default function EmaLongSimulatorInputPanel({ onRun, loading }: Props) {
   const [ticker, setTicker] = useState('');
-  const [startDate, setStartDate] = useState('2022-01-01');
-  const [endDate, setEndDate] = useState('2024-01-01');
+  const [startDate, setStartDate] = useState(DATES.start);
+  const [endDate, setEndDate] = useState(DATES.end);
   const [riskPerTrade, setRiskPerTrade] = useState(EMA_DEFAULT_PARAMS.riskPerTrade);
   const [slippage, setSlippage] = useState(EMA_DEFAULT_PARAMS.slippage);
   const [commission, setCommission] = useState(EMA_DEFAULT_PARAMS.commission);

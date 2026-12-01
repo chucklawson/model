@@ -49,6 +49,11 @@ function checkSetup(bar: AdjBar, ind: BarIndicators, params: SimulatorParams): b
     ind.maSlope !== null &&
     Math.abs(ind.maSlope) > params.maSlopeThreshold
   ) return false;
+  if (
+    params.useEma &&
+    ind.emaSlope !== null &&
+    ind.emaSlope < params.emaSlopeThreshold
+  ) return false;
   return (
     (!params.useBb || bar.close < ind.lowerBand) &&
     (!params.useRsi || (ind.rsi !== null && ind.rsi < params.rsiOversold)) &&

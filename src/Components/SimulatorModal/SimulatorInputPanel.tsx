@@ -3,6 +3,18 @@ import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { SimulatorParams } from '../../Lib/Simulators/SimulatorTypes';
 import { DEFAULT_PARAMS } from '../../Lib/Simulators/SimulatorTypes';
 
+function defaultDates() {
+  const end = new Date();
+  const start = new Date();
+  start.setFullYear(end.getFullYear() - 2);
+  return {
+    start: start.toISOString().slice(0, 10),
+    end: end.toISOString().slice(0, 10),
+  };
+}
+
+const DATES = defaultDates();
+
 interface Props {
   onRun: (params: SimulatorParams) => void;
   loading: boolean;
@@ -10,8 +22,8 @@ interface Props {
 
 export default function SimulatorInputPanel({ onRun, loading }: Props) {
   const [ticker, setTicker] = useState('');
-  const [startDate, setStartDate] = useState('2022-01-01');
-  const [endDate, setEndDate] = useState('2024-01-01');
+  const [startDate, setStartDate] = useState(DATES.start);
+  const [endDate, setEndDate] = useState(DATES.end);
   const [riskPerTrade, setRiskPerTrade] = useState(DEFAULT_PARAMS.riskPerTrade);
   const [slippage, setSlippage] = useState(DEFAULT_PARAMS.slippage);
   const [commission, setCommission] = useState(DEFAULT_PARAMS.commission);
@@ -22,9 +34,12 @@ export default function SimulatorInputPanel({ onRun, loading }: Props) {
   const [useRsi, setUseRsi] = useState(DEFAULT_PARAMS.useRsi);
   const [useStoch, setUseStoch] = useState(DEFAULT_PARAMS.useStoch);
   const [useAdxVeto, setUseAdxVeto] = useState(DEFAULT_PARAMS.useAdxVeto);
+  const [useEma, setUseEma] = useState(DEFAULT_PARAMS.useEma);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   // Advanced params
+  const [emaPeriod, setEmaPeriod] = useState(DEFAULT_PARAMS.emaPeriod);
+  const [emaSlopeThreshold, setEmaSlopeThreshold] = useState(DEFAULT_PARAMS.emaSlopeThreshold);
   const [bbPeriod, setBbPeriod] = useState(DEFAULT_PARAMS.bbPeriod);
   const [rsiPeriod, setRsiPeriod] = useState(DEFAULT_PARAMS.rsiPeriod);
   const [rsiOverbought, setRsiOverbought] = useState(DEFAULT_PARAMS.rsiOverbought);
@@ -71,6 +86,9 @@ export default function SimulatorInputPanel({ onRun, loading }: Props) {
       maPeriod: DEFAULT_PARAMS.maPeriod,
       maSlopeLookback: DEFAULT_PARAMS.maSlopeLookback,
       maSlopeThreshold: DEFAULT_PARAMS.maSlopeThreshold,
+      useEma,
+      emaPeriod,
+      emaSlopeThreshold,
     });
   };
 
@@ -168,6 +186,11 @@ export default function SimulatorInputPanel({ onRun, loading }: Props) {
               className="accent-cyan-400 w-3.5 h-3.5" />
             ADX Veto (&gt; {adxThreshold})
           </label>
+          <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input type="checkbox" checked={useEma} onChange={e => setUseEma(e.target.checked)}
+              className="accent-cyan-400 w-3.5 h-3.5" />
+            EMA slope ≤ −{emaSlopeThreshold}
+          </label>
         </div>
       </div>
 
@@ -182,6 +205,16 @@ export default function SimulatorInputPanel({ onRun, loading }: Props) {
       {showAdvanced && (
         <div className="flex flex-col gap-2 border-t border-slate-600 pt-2">
           <div className="grid grid-cols-2 gap-2">
+            <div>
+              <label className={labelCls}>EMA Period</label>
+              <input type="number" className={inputCls} value={emaPeriod} min={2}
+                onChange={e => setEmaPeriod(Number(e.target.value))} />
+            </div>
+            <div>
+              <label className={labelCls}>EMA Slope Thresh</label>
+              <input type="number" className={inputCls} value={emaSlopeThreshold} step="0.1" min={0}
+                onChange={e => setEmaSlopeThreshold(Number(e.target.value))} />
+            </div>
             <div>
               <label className={labelCls}>BB Period</label>
               <input type="number" className={inputCls} value={bbPeriod} min={5}

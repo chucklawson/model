@@ -31,6 +31,9 @@ export interface SimulatorParams {
   maPeriod: number;
   maSlopeLookback: number;
   maSlopeThreshold: number;
+  useEma: boolean;
+  emaPeriod: number;
+  emaSlopeThreshold: number;
 }
 
 export const DEFAULT_PARAMS: Omit<SimulatorParams, 'ticker' | 'startDate' | 'endDate'> = {
@@ -63,6 +66,9 @@ export const DEFAULT_PARAMS: Omit<SimulatorParams, 'ticker' | 'startDate' | 'end
   maPeriod: 200,
   maSlopeLookback: 20,
   maSlopeThreshold: 2.0,
+  useEma: false,
+  emaPeriod: 10,
+  emaSlopeThreshold: 0,
 };
 
 export interface BarIndicators {

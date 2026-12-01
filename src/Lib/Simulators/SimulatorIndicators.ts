@@ -2,6 +2,7 @@ import BollingerBands from '../ChartData/BollingerBands';
 import RSIChartEntries from '../ChartData/RSIChartEntries';
 import StochasticChartEntries from '../ChartData/StochasticChartEntries';
 import ATRAndADXChartEntries from '../ChartData/ATRAndADXChartEntries';
+import ExponentialMovingAverage from '../ChartData/ExponentialMovingAverage';
 import type HistoricalPriceFull_V3 from '../HistoricalPriceFull_V3';
 import type { BarIndicators, SimulatorParams } from './SimulatorTypes';
 
@@ -105,6 +106,24 @@ export function computeIndicators(
     }
   }
 
+  // ── EMA + slope ──────────────────────────────────────────────────────────
+  const emaCalc = new ExponentialMovingAverage(warmupPlusDisplay, params.emaPeriod);
+  const emaPoints = emaCalc.generateTheUnrestrictedAverages();
+  const emaMap = new Map<string, number>();
+  if (emaPoints) {
+    for (const pt of emaPoints) {
+      emaMap.set(pt.date, pt.calculatedValue);
+    }
+  }
+  // Build ordered EMA values to compute per-bar slope
+  const emaSlopeMap = new Map<string, number>();
+  if (emaPoints && emaPoints.length > 1) {
+    for (let i = 1; i < emaPoints.length; i++) {
+      const slope = Number((emaPoints[i].calculatedValue - emaPoints[i - 1].calculatedValue).toFixed(2));
+      emaSlopeMap.set(emaPoints[i].date, slope);
+    }
+  }
+
   // ── Merge into BarIndicators for each display-range bar ──────────────────
   for (const bar of displayRange) {
     const bb = bbMap.get(bar.date);
@@ -124,6 +143,8 @@ export function computeIndicators(
       atr: atr?.atr ?? null,
       ma: maEntry?.ma ?? null,
       maSlope: maEntry?.maSlope ?? null,
+      ema: emaMap.get(bar.date) ?? null,
+      emaSlope: emaSlopeMap.get(bar.date) ?? null,
     });
   }
 
