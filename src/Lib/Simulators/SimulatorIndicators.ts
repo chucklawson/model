@@ -73,7 +73,7 @@ export function computeIndicators(
     for (const pt of bbData) {
       bbMap.set(pt.date, {
         upper: pt.upperBandValue,
-        middle: pt.movingAverage,
+        middle: pt.mean,
         lower: pt.lowerBandValue,
       });
     }
