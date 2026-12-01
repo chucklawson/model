@@ -11,6 +11,7 @@ interface ChartPoint {
   middleBand: number | null;
   lowerBand: number | null;
   ma: number | null;
+  ema: number | null;
 }
 
 interface SetupLine {
@@ -40,6 +41,7 @@ export default function SimulatorPriceChart({ bars, indicators, trades, currentI
       middleBand: ind?.middleBand ?? null,
       lowerBand: ind?.lowerBand ?? null,
       ma: ind?.ma ?? null,
+      ema: ind?.ema ?? null,
     };
   });
 
@@ -88,6 +90,8 @@ export default function SimulatorPriceChart({ bars, indicators, trades, currentI
           strokeWidth={1} dot={false} isAnimationActive={false} />
         <Line type="monotone" dataKey="ma" name="200 MA" stroke="#f59e0b"
           strokeWidth={1.5} dot={false} isAnimationActive={false} strokeDasharray="6 3" />
+        <Line type="monotone" dataKey="ema" name="EMA" stroke="#6366f1"
+          strokeWidth={1.5} dot={false} isAnimationActive={false} />
 
         {setupLines.map(({ date, color }) => (
           <ReferenceLine key={`setup-${date}`} x={date} stroke={color} strokeDasharray="4 2" strokeWidth={1} />

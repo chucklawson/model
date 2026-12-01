@@ -1,0 +1,30 @@
+export interface EmaSimulatorParams {
+  ticker: string;
+  startDate: string;
+  endDate: string;
+  riskPerTrade: number;
+  slippage: number;
+  commission: number;
+  emaPeriod: number;
+  buySlope: number;
+  sellSlope: number;
+  atrPeriod: number;
+  stopAtrMult: number;
+  timeStopBars: number;
+  initialShares: number;
+  initialPrice: number;
+}
+
+export const EMA_DEFAULT_PARAMS: Omit<EmaSimulatorParams, 'ticker' | 'startDate' | 'endDate'> = {
+  riskPerTrade: 600,
+  slippage: 0.01,
+  commission: 1,
+  emaPeriod: 10,
+  buySlope: 0.5,
+  sellSlope: -0.5,
+  atrPeriod: 14,
+  stopAtrMult: 2,
+  timeStopBars: 20,
+  initialShares: 0,
+  initialPrice: 0,
+};

@@ -77,6 +77,8 @@ export interface BarIndicators {
   atr: number | null;
   ma: number | null;
   maSlope: number | null;
+  ema?: number | null;
+  emaSlope?: number | null;
 }
 
 export interface AdjBar {
@@ -123,7 +125,9 @@ export type LogEvent =
   | 'END_OF_TEST'
   | 'IDLE'
   | 'SKIP_SHARES'
-  | 'SKIP_RR';
+  | 'SKIP_RR'
+  | 'EMA_BUY'
+  | 'EMA_SELL';
 
 export interface LogEntry {
   barIndex: number;
