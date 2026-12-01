@@ -19,6 +19,8 @@ const EVENT_COLOR: Record<LogEvent, string> = {
   IDLE: 'text-slate-500',
   SKIP_SHARES: 'text-slate-400',
   SKIP_RR: 'text-slate-400',
+  EMA_BUY: 'text-green-400',
+  EMA_SELL: 'text-cyan-400',
 };
 
 export default function SimulatorDecisionLog({ log, currentIndex }: Props) {
@@ -32,17 +34,17 @@ export default function SimulatorDecisionLog({ log, currentIndex }: Props) {
   return (
     <div>
       <div className="text-xs text-slate-400 pl-1 mb-0.5">Decision Log</div>
-      <div className="overflow-auto max-h-40 rounded border border-slate-700 bg-slate-900 p-2 font-mono">
+      <div className="overflow-x-auto overflow-y-auto max-h-40 rounded border border-slate-700 bg-slate-900 p-2 font-mono">
         {visible.length === 0 && (
           <div className="text-slate-500 text-xs">Waiting for simulation…</div>
         )}
         {visible.map((entry, idx) => (
-          <div key={idx} className="text-xs flex gap-2 leading-5">
+          <div key={idx} className="text-xs flex gap-2 leading-5 whitespace-nowrap">
             <span className="text-slate-500 w-10 flex-shrink-0">{entry.date.slice(5)}</span>
             <span className={`w-16 flex-shrink-0 font-semibold ${EVENT_COLOR[entry.event] ?? 'text-slate-300'}`}>
               {entry.event}
             </span>
-            <span className="text-slate-300 truncate">{entry.detail}</span>
+            <span className="text-slate-300">{entry.detail}</span>
           </div>
         ))}
         <div ref={bottomRef} />
