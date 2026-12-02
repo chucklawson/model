@@ -3,11 +3,13 @@ import { Activity } from 'lucide-react';
 import ShortMeanReversionModal from '../../Components/SimulatorModal/ShortMeanReversionModal';
 import LongMeanReversionModal from '../../Components/SimulatorModal/LongMeanReversionModal';
 import EmaLongSimulatorModal from '../../Components/SimulatorModal/EmaLongSimulatorModal';
+import BatchShortOptimizerModal from '../../Components/SimulatorModal/BatchShortOptimizerModal';
 
 function Simulators() {
   const [showShortMeanReversion, setShowShortMeanReversion] = useState(false);
   const [showLongMeanReversion, setShowLongMeanReversion] = useState(false);
   const [showEmaLong, setShowEmaLong] = useState(false);
+  const [showBatchShort, setShowBatchShort] = useState(false);
 
   useEffect(() => {
     document.title = 'Simulators';
@@ -129,6 +131,40 @@ function Simulators() {
           </button>
         </div>
 
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-amber-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-amber-100 p-3 rounded-lg">
+              <Activity className="text-amber-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">Batch Short Optimizer</h3>
+              <span className="text-xs text-amber-600 font-semibold">PORTFOLIO TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Run the Short Mean Reversion optimizer across every ticker in selected portfolios.
+            Finds the best indicator combination for each ticker independently.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• Selects tickers from your portfolios automatically</li>
+            <li>• Maximizes profit for each ticker independently</li>
+            <li>• Spreadsheet view: badge, win rate, P&amp;L, drawdown</li>
+            <li>• Compare strategy return vs. ticker buy-and-hold</li>
+          </ul>
+
+          <button
+            onClick={() => setShowBatchShort(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-amber-600 to-orange-600 text-white
+                       rounded-lg font-bold hover:from-amber-700 hover:to-orange-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Optimizer
+          </button>
+        </div>
+
       </div>
 
       {showShortMeanReversion && (
@@ -139,6 +175,9 @@ function Simulators() {
       )}
       {showEmaLong && (
         <EmaLongSimulatorModal onClose={() => setShowEmaLong(false)} />
+      )}
+      {showBatchShort && (
+        <BatchShortOptimizerModal onClose={() => setShowBatchShort(false)} />
       )}
     </div>
   );

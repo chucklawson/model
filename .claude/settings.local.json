@@ -123,7 +123,8 @@
       "Bash(Get-Content \"C:\\\\Users\\\\Chuck\\\\AppData\\\\Local\\\\Temp\\\\claude\\\\D--awsGitRepos-model\\\\a686868c-c735-4a7e-9f05-cba2e6714f73\\\\tasks\\\\b2kmhmpso.output\")",
       "Bash(Select-Object -Last 80)",
       "Bash(Get-Content *)",
-      "Bash(Format-Table)"
+      "Bash(Format-Table)",
+      "Bash(Get-ChildItem -Path D:\\\\awsGitRepos\\\\model -Directory)"
     ],
     "deny": [],
     "ask": []
