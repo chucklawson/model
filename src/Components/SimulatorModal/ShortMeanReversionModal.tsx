@@ -191,9 +191,20 @@ export default function ShortMeanReversionModal({ onClose }: Props) {
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 bg-slate-800 border-b border-slate-700 flex-shrink-0">
           <h2 className="text-lg font-bold text-cyan-300">Short Mean Reversion Simulator</h2>
-          <button onClick={onClose} className="p-1.5 hover:bg-slate-700 rounded-lg transition-colors">
-            <X size={20} />
-          </button>
+          <div className="flex items-center gap-3">
+            {result?.recommendation === 'short' && (
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-red-600 text-white tracking-wide">SHORT</span>
+            )}
+            {result?.recommendation === 'hold' && (
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-600 text-white tracking-wide">HOLD</span>
+            )}
+            {result?.recommendation === 'close' && (
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-cyan-600 text-white tracking-wide">CLOSE</span>
+            )}
+            <button onClick={onClose} className="p-1.5 hover:bg-slate-700 rounded-lg transition-colors">
+              <X size={20} />
+            </button>
+          </div>
         </div>
 
         {/* Body */}

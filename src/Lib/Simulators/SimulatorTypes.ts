@@ -161,6 +161,8 @@ export interface TradeRecord {
   netPnl: number;
 }
 
+export type Recommendation = 'short' | 'hold' | 'close' | 'buy' | 'sell' | null;
+
 export interface SimResult {
   bars: AdjBar[];
   indicators: Map<string, BarIndicators>;
@@ -170,4 +172,5 @@ export interface SimResult {
   equityCurve: { date: string; equity: number }[];
   finalEquity: number;
   startingEquity: number;
+  recommendation: Recommendation;
 }

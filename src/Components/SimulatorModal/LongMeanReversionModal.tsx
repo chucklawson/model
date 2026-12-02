@@ -190,9 +190,20 @@ export default function LongMeanReversionModal({ onClose }: Props) {
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 bg-slate-800 border-b border-slate-700 flex-shrink-0">
           <h2 className="text-lg font-bold text-cyan-300">Long Mean Reversion Simulator</h2>
-          <button onClick={onClose} className="p-1.5 hover:bg-slate-700 rounded-lg transition-colors">
-            <X size={20} />
-          </button>
+          <div className="flex items-center gap-3">
+            {result?.recommendation === 'buy' && (
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-green-600 text-white tracking-wide">BUY</span>
+            )}
+            {result?.recommendation === 'hold' && (
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-amber-600 text-white tracking-wide">HOLD</span>
+            )}
+            {result?.recommendation === 'sell' && (
+              <span className="px-3 py-1 rounded-full text-xs font-bold bg-cyan-600 text-white tracking-wide">SELL</span>
+            )}
+            <button onClick={onClose} className="p-1.5 hover:bg-slate-700 rounded-lg transition-colors">
+              <X size={20} />
+            </button>
+          </div>
         </div>
 
         {/* Body */}

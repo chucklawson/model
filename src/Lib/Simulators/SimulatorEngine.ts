@@ -338,6 +338,13 @@ export function runSimulation(
     equityCurve.push({ date: bar.date, equity });
   }
 
+  let recommendation: import('./SimulatorTypes').Recommendation = null;
+  if (state.phase === 'openPosition') {
+    recommendation = state.pendingExit !== null ? 'close' : 'hold';
+  } else if (state.phase === 'awaitingTrigger' || state.phase === 'pendingEntry') {
+    recommendation = 'short';
+  }
+
   return {
     bars,
     indicators,
@@ -347,5 +354,6 @@ export function runSimulation(
     equityCurve,
     finalEquity: equity,
     startingEquity: STARTING_EQUITY,
+    recommendation,
   };
 }
