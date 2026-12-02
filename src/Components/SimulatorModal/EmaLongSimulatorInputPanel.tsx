@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { EmaSimulatorParams } from '../../Lib/Simulators/EmaSimulatorTypes';
 import { EMA_DEFAULT_PARAMS } from '../../Lib/Simulators/EmaSimulatorTypes';
@@ -17,10 +17,13 @@ const DATES = defaultDates();
 
 interface Props {
   onRun: (params: EmaSimulatorParams) => void;
+  onOptimizePeriod: (params: EmaSimulatorParams, periodLow: number, periodHigh: number, periodStep: number) => void;
   loading: boolean;
+  optimizing?: boolean;
+  optimizerPeriod?: number | null;
 }
 
-export default function EmaLongSimulatorInputPanel({ onRun, loading }: Props) {
+export default function EmaLongSimulatorInputPanel({ onRun, onOptimizePeriod, loading, optimizing, optimizerPeriod }: Props) {
   const [ticker, setTicker] = useState('');
   const [startDate, setStartDate] = useState(DATES.start);
   const [endDate, setEndDate] = useState(DATES.end);
@@ -33,6 +36,14 @@ export default function EmaLongSimulatorInputPanel({ onRun, loading }: Props) {
   const [initialShares, setInitialShares] = useState(0);
   const [initialPrice, setInitialPrice] = useState(0);
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  const [periodLow, setPeriodLow] = useState(5);
+  const [periodHigh, setPeriodHigh] = useState(100);
+  const [periodStep, setPeriodStep] = useState(5);
+
+  useEffect(() => {
+    if (optimizerPeriod != null) setEmaPeriod(optimizerPeriod);
+  }, [optimizerPeriod]);
 
   // Advanced params
   const [atrPeriod, setAtrPeriod] = useState(EMA_DEFAULT_PARAMS.atrPeriod);
@@ -57,6 +68,27 @@ export default function EmaLongSimulatorInputPanel({ onRun, loading }: Props) {
       initialShares,
       initialPrice,
     });
+  };
+
+  const handleOptimizePeriod = () => {
+    if (!ticker.trim() || !startDate || !endDate) return;
+    const params: EmaSimulatorParams = {
+      ticker: ticker.trim().toUpperCase(),
+      startDate,
+      endDate,
+      riskPerTrade,
+      slippage,
+      commission,
+      emaPeriod,
+      buySlope,
+      sellSlope,
+      atrPeriod,
+      stopAtrMult,
+      timeStopBars,
+      initialShares,
+      initialPrice,
+    };
+    onOptimizePeriod(params, periodLow, periodHigh, periodStep);
   };
 
   const inputCls = 'w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400';
@@ -178,12 +210,41 @@ export default function EmaLongSimulatorInputPanel({ onRun, loading }: Props) {
 
       <button
         onClick={handleRun}
-        disabled={loading || !ticker.trim()}
+        disabled={loading || optimizing || !ticker.trim()}
         className="mt-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-600
                    disabled:cursor-not-allowed text-white font-bold rounded-lg transition-colors text-sm"
       >
         {loading ? 'Loading data…' : 'Run Simulation'}
       </button>
+
+      <div className="border-t border-slate-600 pt-2">
+        <div className="text-xs text-slate-400 mb-1.5">Period Sweep</div>
+        <div className="grid grid-cols-3 gap-2 mb-2">
+          <div>
+            <label className={labelCls}>Low</label>
+            <input type="number" className={inputCls} value={periodLow} min={2}
+              onChange={e => setPeriodLow(Number(e.target.value))} />
+          </div>
+          <div>
+            <label className={labelCls}>High</label>
+            <input type="number" className={inputCls} value={periodHigh} min={2}
+              onChange={e => setPeriodHigh(Number(e.target.value))} />
+          </div>
+          <div>
+            <label className={labelCls}>Step</label>
+            <input type="number" className={inputCls} value={periodStep} min={1}
+              onChange={e => setPeriodStep(Number(e.target.value))} />
+          </div>
+        </div>
+        <button
+          onClick={handleOptimizePeriod}
+          disabled={loading || optimizing || !ticker.trim()}
+          className="w-full px-4 py-2 bg-violet-600 hover:bg-violet-700 disabled:bg-slate-600
+                     disabled:cursor-not-allowed text-white font-bold rounded-lg transition-colors text-sm"
+        >
+          {optimizing ? 'Optimizing…' : 'Optimize Period'}
+        </button>
+      </div>
     </div>
   );
 }

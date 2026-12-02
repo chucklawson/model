@@ -25,11 +25,12 @@ interface Props {
   trades: TradeRecord[];
   currentIndex: number;
   setupLines: SetupLine[];
+  emaPeriod?: number;
 }
 
 function fmt(n: number) { return n.toFixed(2); }
 
-export default function SimulatorPriceChart({ bars, indicators, trades, currentIndex, setupLines }: Props) {
+export default function SimulatorPriceChart({ bars, indicators, trades, currentIndex, setupLines, emaPeriod }: Props) {
   const visible = bars.slice(0, currentIndex + 1);
 
   const data: ChartPoint[] = visible.map(b => {
@@ -90,7 +91,7 @@ export default function SimulatorPriceChart({ bars, indicators, trades, currentI
           strokeWidth={1} dot={false} isAnimationActive={false} />
         <Line type="monotone" dataKey="ma" name="200 MA" stroke="#f59e0b"
           strokeWidth={1.5} dot={false} isAnimationActive={false} strokeDasharray="6 3" />
-        <Line type="monotone" dataKey="ema" name="EMA" stroke="#6366f1"
+        <Line type="monotone" dataKey="ema" name={emaPeriod != null ? `EMA ${emaPeriod}` : 'EMA'} stroke="#6366f1"
           strokeWidth={1.5} dot={false} isAnimationActive={false} />
 
         {setupLines.map(({ date, color }) => (

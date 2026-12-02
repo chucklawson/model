@@ -8,19 +8,10 @@ import { computeIndicators, applyAdjustment } from '../../Lib/Simulators/Simulat
 import { runOptimizer } from '../../Lib/Simulators/SimulatorOptimizer';
 import { computeSummary } from '../../Lib/Simulators/SimulatorMetrics';
 import { callFmpApi } from '../../utils/fmpApiClient';
+import type HistoricalPriceFull_V3 from '../../Lib/HistoricalPriceFull_V3';
 import type { Portfolio, TickerLot } from '../../types';
 import BatchShortConfigPanel from './BatchShortConfigPanel';
 import logger from '../../utils/logger';
-
-interface HistoricalBar {
-  date: string;
-  open: number;
-  high: number;
-  low: number;
-  close: number;
-  volume: number;
-  adjClose: number;
-}
 
 interface DividendRecord { date: string; dividend: number; }
 
@@ -150,7 +141,7 @@ export default function BatchShortOptimizerModal({ onClose }: Props) {
         const warmup = warmupStartDate(baseParams.startDate);
 
         const [priceResp, divResp] = await Promise.all([
-          callFmpApi<{ historical: HistoricalBar[] }>({
+          callFmpApi<{ historical: HistoricalPriceFull_V3[] }>({
             endpoint: `/api/v3/historical-price-full/${ticker}`,
             queryParams: { from: warmup, to: baseParams.endDate },
           }),

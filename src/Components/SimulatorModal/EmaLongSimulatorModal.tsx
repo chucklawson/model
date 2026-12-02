@@ -5,6 +5,8 @@ import type { AdjBar } from '../../Lib/Simulators/SimulatorTypes';
 import type { EmaSimulatorParams } from '../../Lib/Simulators/EmaSimulatorTypes';
 import { runEmaLongSimulation } from '../../Lib/Simulators/EmaLongSimulatorEngine';
 import { computeEmaIndicators } from '../../Lib/Simulators/EmaSimulatorIndicators';
+import { runEmaOptimizer } from '../../Lib/Simulators/EmaOptimizer';
+import type { EmaOptimizerResult } from '../../Lib/Simulators/EmaOptimizer';
 import { useSimulatorData } from '../../hooks/useSimulatorData';
 import EmaLongSimulatorInputPanel from './EmaLongSimulatorInputPanel';
 import SimulatorControls from './SimulatorControls';
@@ -53,9 +55,14 @@ export default function EmaLongSimulatorModal({ onClose }: Props) {
   const [simDurationMs, setSimDurationMs] = useState<number | null>(null);
   const [playDurationMs, setPlayDurationMs] = useState<number | null>(null);
   const [runError, setRunError] = useState<string | null>(null);
+  const [isOptimizing, setIsOptimizing] = useState(false);
+  const [optimizerProgress, setOptimizerProgress] = useState({ done: 0, total: 0 });
+  const [optimizerResults, setOptimizerResults] = useState<EmaOptimizerResult[] | null>(null);
+  const [optimizerPeriod, setOptimizerPeriod] = useState<number | null>(null);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const runStartRef = useRef<number | null>(null);
   const playStartRef = useRef<number | null>(null);
+  const optimizeAfterFetchRef = useRef<{ periodLow: number; periodHigh: number; periodStep: number } | null>(null);
 
   useEffect(() => {
     if (!adjustedData || !currentParams) return;
@@ -85,6 +92,25 @@ export default function EmaLongSimulatorModal({ onClose }: Props) {
         close: b.close,
         volume: b.volume,
       }));
+
+      if (optimizeAfterFetchRef.current !== null) {
+        const { periodLow, periodHigh, periodStep } = optimizeAfterFetchRef.current;
+        optimizeAfterFetchRef.current = null;
+        runEmaOptimizer(adjustedData, dividends, currentParams, periodLow, periodHigh, periodStep,
+          (done, total) => setOptimizerProgress({ done, total })
+        ).then(results => {
+          setOptimizerResults(results);
+          setIsOptimizing(false);
+          if (results.length > 0) {
+            setOptimizerPeriod(results[0].params.emaPeriod);
+            setCurrentParams(results[0].params);
+          }
+        }).catch(err => {
+          setRunError(err instanceof Error ? err.message : 'Optimizer error');
+          setIsOptimizing(false);
+        });
+        return;
+      }
 
       const simResult = runEmaLongSimulation(adjBars, indicators, dividends, currentParams);
       const totalMs = runStartRef.current !== null
@@ -135,6 +161,22 @@ export default function EmaLongSimulatorModal({ onClose }: Props) {
     fetch(params.ticker, params.startDate, params.endDate);
   }, [fetch]);
 
+  const handleOptimizePeriod = useCallback((
+    params: EmaSimulatorParams,
+    periodLow: number,
+    periodHigh: number,
+    periodStep: number,
+  ) => {
+    optimizeAfterFetchRef.current = { periodLow, periodHigh, periodStep };
+    setCurrentParams(params);
+    setResult(null);
+    setOptimizerResults(null);
+    setIsOptimizing(true);
+    setOptimizerProgress({ done: 0, total: 0 });
+    runStartRef.current = performance.now();
+    fetch(params.ticker, params.startDate, params.endDate);
+  }, [fetch]);
+
   const handleReset = useCallback(() => {
     setIsPlaying(false);
     setCurrentIndex(0);
@@ -162,7 +204,13 @@ export default function EmaLongSimulatorModal({ onClose }: Props) {
 
           {/* Left: Input panel */}
           <div className="overflow-y-auto flex-shrink-0 p-3">
-            <EmaLongSimulatorInputPanel onRun={handleRun} loading={loading} />
+            <EmaLongSimulatorInputPanel
+              onRun={handleRun}
+              onOptimizePeriod={handleOptimizePeriod}
+              loading={loading}
+              optimizing={isOptimizing}
+              optimizerPeriod={optimizerPeriod}
+            />
           </div>
 
           {/* Right: Charts + controls */}
@@ -176,6 +224,72 @@ export default function EmaLongSimulatorModal({ onClose }: Props) {
             {loading && (
               <div className="bg-slate-800 rounded-lg px-4 py-3 text-slate-400 text-sm">
                 Fetching price data…
+              </div>
+            )}
+
+            {isOptimizing && (
+              <div className="bg-slate-800 rounded-lg px-4 py-3 text-sm flex-shrink-0">
+                <div className="flex justify-between text-slate-300 mb-1.5">
+                  <span>Optimizing… {optimizerProgress.done} / {optimizerProgress.total} periods</span>
+                </div>
+                <div className="w-full bg-slate-700 rounded-full h-2">
+                  <div
+                    className="bg-amber-400 h-2 rounded-full transition-all"
+                    style={{ width: optimizerProgress.total > 0 ? `${(optimizerProgress.done / optimizerProgress.total) * 100}%` : '0%' }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {optimizerResults && !isOptimizing && (
+              <div className="bg-slate-800 rounded-lg p-3 text-xs flex-shrink-0">
+                <div className="flex justify-between items-center mb-2">
+                  <span className="text-violet-300 font-bold">
+                    Period Sweep — {optimizerResults.length} periods tested
+                  </span>
+                  <button
+                    onClick={() => setOptimizerResults(null)}
+                    className="text-slate-400 hover:text-white px-2 py-0.5 rounded hover:bg-slate-700 transition-colors"
+                  >
+                    Close
+                  </button>
+                </div>
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="text-slate-400 border-b border-slate-700">
+                      <th className="pb-1 pr-3">Period</th>
+                      <th className="pb-1 pr-3 text-right">Net P&amp;L</th>
+                      <th className="pb-1 pr-3 text-right">Trades</th>
+                      <th className="pb-1"></th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {optimizerResults.slice(0, 10).map((r, i) => (
+                      <tr key={i} className={`border-b border-slate-700/50 ${i === 0 ? 'text-violet-200' : 'text-slate-300'}`}>
+                        <td className="py-1 pr-3 font-mono font-bold">{r.params.emaPeriod}</td>
+                        <td className={`py-1 pr-3 text-right font-mono ${r.totalNetPnl >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                          {r.totalNetPnl >= 0 ? '+' : ''}{r.totalNetPnl.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                        </td>
+                        <td className="py-1 pr-3 text-right">{r.tradeCount}</td>
+                        <td className="py-1">
+                          {i === 0 ? (
+                            <span className="text-violet-400">← applied</span>
+                          ) : (
+                            <button
+                              onClick={() => {
+                                setOptimizerPeriod(r.params.emaPeriod);
+                                setCurrentParams(r.params);
+                              }}
+                              className="text-cyan-400 hover:text-cyan-200 px-1.5 py-0.5 rounded hover:bg-slate-700 transition-colors"
+                            >
+                              Apply
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
             )}
 
@@ -216,6 +330,7 @@ export default function EmaLongSimulatorModal({ onClose }: Props) {
                   trades={result.trades}
                   currentIndex={currentIndex}
                   setupLines={setupLines}
+                  emaPeriod={currentParams?.emaPeriod}
                 />
 
                 <SimulatorIndicatorPanels
