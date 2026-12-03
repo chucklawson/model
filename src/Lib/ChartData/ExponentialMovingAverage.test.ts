@@ -340,12 +340,10 @@ describe('ExponentialMovingAverage', () => {
       const historicalData = createMockHistoricalData(10);
       const ema = new ExponentialMovingAverage(historicalData, 10);
 
-      // Implementation bug: With 10 data points and lookback 10, the SMA calculation
-      // tries to access index 10 which doesn't exist (only 0-9 available)
-      // This causes "Cannot read properties of undefined (reading 'close')" error
-      expect(() => {
-        ema.generateTheDataPointsFormTwo_UpToDate(10, historicalData);
-      }).toThrow();
+      // With exactly 10 data points and lookback 10, there is no room to compute
+      // a valid EMA (need at least 11 entries), so null is returned gracefully.
+      const result = ema.generateTheDataPointsFormTwo_UpToDate(10, historicalData);
+      expect(result).toBeNull();
     });
 
     it('should use SMA for first point and EMA for subsequent points', () => {

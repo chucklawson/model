@@ -745,8 +745,9 @@ describe('CalculateAverages', () => {
         const emptyData: HistoricalPriceFull_V3[] = [];
         const standardData = createMockHistoricalData(10, '2024-01-01', 100);
 
-        // Implementation throws error when accessing undefined array elements
-        expect(() => calculateAverages.dailyValues(emptyData, standardData)).toThrow();
+        // Empty input produces an empty result without throwing.
+        const result = calculateAverages.dailyValues(emptyData, standardData);
+        expect(result).toEqual([]);
       });
 
       it('should handle single data point', () => {

@@ -88,9 +88,9 @@ export default class StandardMovingAverage {
     {
       //console.log('eodResponseInfo: ' + JSON.stringify(eodResponseInfo))    
       //console.log('generateTheDataPointsSimpleMovingAverage eodResponseInfo.length: ' + eodResponseInfo.length + ', numberOfDaystoLookBack: ' + numberOfDaystoLookBack)
-      if (eodResponseInfo.length < numberOfDaystoLookBack)
+      if (eodResponseInfo.length <= numberOfDaystoLookBack)
       {
-        console.log('Returning: eodResponseInfo.length < numberOfDaystoLookBack')
+        console.log('Returning: eodResponseInfo.length <= numberOfDaystoLookBack')
         return null;
       }
 
@@ -131,7 +131,7 @@ export default class StandardMovingAverage {
        let summedCloses = 0.0;
        for (let i = startAddress + 1 - numberOfDaystoLookBack; i < startAddress + 1; ++i)
        {
-         //summedCloses += parseFloat(eodResponseInfo[i].close);
+         if (!eodResponseInfo[i]) return 0.0;
          summedCloses += eodResponseInfo[i].close;
        }
  

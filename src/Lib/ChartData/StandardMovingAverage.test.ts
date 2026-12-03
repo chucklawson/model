@@ -264,9 +264,9 @@ describe('StandardMovingAverage', () => {
 
       const result = sma.generateTheDataPointsSimpleMovingAverage(5, historicalData);
 
-      // With 5 days of data and 5-day lookback, the loop starts at index 5
-      // which is out of bounds, so we get an empty array
-      expect(result).toEqual([]);
+      // With exactly 5 data points and 5-day lookback there is no room for a
+      // valid data point, so null is returned gracefully.
+      expect(result).toBeNull();
     });
   });
 

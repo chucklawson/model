@@ -85,9 +85,9 @@ export default class ExponentialMovingAverage {
     generateTheDataPointsFormTwo_UpToDate( howManyDaysInAverage:number, eodResponseInfo:HistoricalPriceFull_V3[])
     {
         //console.log("eodResponseInfo.length: , howManyDaysInAverage: ", eodResponseInfo.length, howManyDaysInAverage);
-        if (eodResponseInfo.length < howManyDaysInAverage)
+        if (eodResponseInfo.length <= howManyDaysInAverage)
         {
-            console.log('Returning eodResponseInfo.length < howManyDaysInAverage')
+            console.log('Returning eodResponseInfo.length <= howManyDaysInAverage')
             return null;
         }
 
@@ -149,7 +149,7 @@ export default class ExponentialMovingAverage {
         let summedCloses = 0.0;
         for (let i = startAddress + 1 - numberOfDaystoLookBack; i < startAddress + 1; ++i)
         {
-            //summedCloses += parseFloat(eodResponseInfo[i].close);
+            if (!eodResponseInfo[i]) return 0.0;
             summedCloses += eodResponseInfo[i].close;
         }
 
