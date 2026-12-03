@@ -463,7 +463,13 @@ export default function TickerSummarySpreadsheet({
 
         // For short positions, rising price = loss; falling price = gain
         const changeSign = summary.positionType === 'short' ? -1 : 1;
-        const todaysChangeInDollars = regularQuote.change * summary.totalShares * changeSign;
+        const priorShares = summary.totalShares - summary.todayShares;
+        // Prior shares: use market's day change from previous close
+        // Today's shares: use change from actual entry price
+        const todaysChangeInDollars = (
+          (regularQuote.change * priorShares) +
+          (summary.todayShares > 0 ? (regularQuote.price - summary.todayAvgCost) * summary.todayShares : 0)
+        ) * changeSign;
         const isPositive = todaysChangeInDollars >= 0;
 
         return (

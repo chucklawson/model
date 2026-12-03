@@ -547,7 +547,12 @@ interface LegacyLot {
       const quote = regularQuotes.get(summary.ticker);
       if (quote) {
         const changeSign = summary.positionType === 'short' ? -1 : 1;
-        return total + (quote.change * summary.totalShares * changeSign);
+        const priorShares = summary.totalShares - summary.todayShares;
+        const change = (
+          (quote.change * priorShares) +
+          (summary.todayShares > 0 ? (quote.price - summary.todayAvgCost) * summary.todayShares : 0)
+        ) * changeSign;
+        return total + change;
       }
       return total;
     }, 0);

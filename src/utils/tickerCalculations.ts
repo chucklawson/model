@@ -12,11 +12,18 @@ export function calculateTickerSummaries(lots: TickerLot[], tickers: Ticker[] = 
     return acc;
   }, {} as Record<string, TickerLot[]>);
 
+  const todayStr = new Date().toISOString().slice(0, 10);
+
   return Object.entries(grouped).map(([key, tickerLots]) => {
     const [ticker, positionType] = key.split('|') as [string, 'long' | 'short'];
     const totalShares = tickerLots.reduce((sum, lot) => sum + lot.shares, 0);
     const totalCost = tickerLots.reduce((sum, lot) => sum + lot.totalCost, 0);
     const dates = tickerLots.map(lot => lot.purchaseDate).sort();
+
+    const todayLots = tickerLots.filter(lot => lot.purchaseDate === todayStr);
+    const todayShares = todayLots.reduce((sum, lot) => sum + lot.shares, 0);
+    const todayTotalCost = todayLots.reduce((sum, lot) => sum + lot.totalCost, 0);
+    const todayAvgCost = todayShares > 0 ? todayTotalCost / todayShares : 0;
 
     const allPortfolios = new Set<string>();
     tickerLots.forEach(lot => {
@@ -38,6 +45,8 @@ export function calculateTickerSummaries(lots: TickerLot[], tickers: Ticker[] = 
       latestPurchase: dates[dates.length - 1],
       portfolios: Array.from(allPortfolios).sort(),
       positionType,
+      todayShares,
+      todayAvgCost,
     };
   }).sort((a, b) => b.totalCost - a.totalCost);
 }

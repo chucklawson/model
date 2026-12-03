@@ -55,6 +55,8 @@ export interface TickerSummary {
   latestPurchase: string;
   portfolios: string[];
   positionType: 'long' | 'short';
+  todayShares: number;
+  todayAvgCost: number;
 }
 
 export interface LotFormData {
