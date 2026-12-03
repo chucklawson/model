@@ -8,11 +8,13 @@ import LWChartEntries from '../ChartData/LWChartEntries'
 import StochasticChartEntries from '../ChartData/StochasticChartEntries'
 import StatementAnalysisKeyMetricsData from '../ChartData/StatementAnalysisKeyMetricsData'
 import ATRAndADXChartEntries from '../ChartData/ATRAndADXChartEntries';
+import OBVChartEntries from '../ChartData/OBVChartEntries';
 import type HistoricalPriceFull_V3 from '../HistoricalPriceFull_V3.ts';
 import type AnalysisKeyMetricsItem_V3 from "../AnalysisKeyMetricsItem_V3.ts";
 import type LWChartData from "../ChartData/LWChartData.ts";
 import RSIChartData from "../ChartData/RSIChartData.ts";
 import type ATRAndADXChartData from '../ChartData/ATRAndADXChartData.ts';
+import type OBVChartData from '../ChartData/OBVChartData.ts';
 
 export class CalculateAverages {
 
@@ -149,6 +151,11 @@ export class CalculateAverages {
   getATRAndADXChartData(standardValuesIn: HistoricalPriceFull_V3[], adjustedToContainFullYearOfDataValuesIn: HistoricalPriceFull_V3[], period = 14): ATRAndADXChartData[] | null {
     const atrAdxChartEntries = new ATRAndADXChartEntries(standardValuesIn, adjustedToContainFullYearOfDataValuesIn, period);
     return atrAdxChartEntries.generateATRAndADXValues();
+  }
+
+  getOBVChartData(standardValuesIn: HistoricalPriceFull_V3[], adjustedToContainFullYearOfDataValuesIn: HistoricalPriceFull_V3[]): OBVChartData[] | null {
+    const obvEntries = new OBVChartEntries(standardValuesIn, adjustedToContainFullYearOfDataValuesIn);
+    return obvEntries.generateOBVValues();
   }
 
   getRsiChartData(standardValuesIn:HistoricalPriceFull_V3[], adjustedToContainFullYearOfDataValuesIn:HistoricalPriceFull_V3[]):RSIChartData[]|null {

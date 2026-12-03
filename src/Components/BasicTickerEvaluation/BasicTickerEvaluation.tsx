@@ -555,6 +555,9 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
     const [atrAdxChecked, setAtrAdxChecked] = React.useState(false);
     const atrAdxChangeHandler = useCallback(() => setAtrAdxChecked(v => !v), []);
 
+    const [obvChecked, setObvChecked] = React.useState(false);
+    const obvChangeHandler = useCallback(() => setObvChecked(v => !v), []);
+
     const [priceEquityChecked, setPriceEquityChecked] = React.useState(false);
     const priceEquityChangeHandler = useCallback(() => {
         setPriceEquityChecked(!priceEquityChecked);
@@ -595,7 +598,7 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
     }, [props.lots, tickerToGet, startDate, endDate, selectedPositionType]);
 
     // Use technical indicators hook
-    const { graphData, rsiData, stochasticData, priceEarningsData, atrAdxData, slope } = useTechnicalIndicators({
+    const { graphData, rsiData, stochasticData, priceEarningsData, atrAdxData, obvData, slope } = useTechnicalIndicators({
         timeSeries,
         adjustedTimeSeries,
         statementAnalysisKeyMetrics,
@@ -603,7 +606,8 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
         rsiChecked,
         stochasticChecked,
         priceEquityChecked,
-        atrAdxChecked
+        atrAdxChecked,
+        obvChecked,
     });
 
     // Update parent with slope when it changes
@@ -703,6 +707,8 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
             onRsiChange={rsiChangeHandler}
             onStochasticChange={stochasticChangeHandler}
             onAtrAdxChange={atrAdxChangeHandler}
+            obvChecked={obvChecked}
+            onObvChange={obvChangeHandler}
             onPriceEquityChange={priceEquityChangeHandler}
             onBuysChange={buysChangeHandler}
             onAthLoChange={athLoChangeHandler}
@@ -761,6 +767,8 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
                 last12MoData={last12MoData}
                 atrAdxChecked={atrAdxChecked}
                 atrAdxData={atrAdxData}
+                obvChecked={obvChecked}
+                obvData={obvData}
             /> :
                 <div className="text-center text-gray-500 text-xl mt-10">
                     {showChart && dataFetched && graphData.length === 0 ? 'No data available for the selected date range' : ''}

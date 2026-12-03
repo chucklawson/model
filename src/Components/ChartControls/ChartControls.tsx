@@ -5,6 +5,7 @@ interface ChartControlsProps {
   rsiChecked: boolean;
   stochasticChecked: boolean;
   atrAdxChecked: boolean;
+  obvChecked: boolean;
   priceEquityChecked: boolean;
   buysChecked: boolean;
   athLoChecked: boolean;
@@ -13,6 +14,7 @@ interface ChartControlsProps {
   onRsiChange: () => void;
   onStochasticChange: () => void;
   onAtrAdxChange: () => void;
+  onObvChange: () => void;
   onPriceEquityChange: () => void;
   onBuysChange: () => void;
   onAthLoChange: () => void;
@@ -57,6 +59,15 @@ const ChartControls = (props: ChartControlsProps) => {
             onChange={props.onAtrAdxChange}
           />
           ADX / ATR
+        </label>
+
+        <label className='pl-2 pr-2'>
+          <input
+            type="checkbox"
+            checked={props.obvChecked}
+            onChange={props.onObvChange}
+          />
+          OBV
         </label>
 
         <label className='pl-2 pr-2'>

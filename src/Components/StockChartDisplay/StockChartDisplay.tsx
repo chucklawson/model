@@ -4,12 +4,14 @@ import RelativeStrengthIndexChart from '../../InvestmentCharts/RelativeStrengthI
 import StochasitcOscillatorChart from '../../InvestmentCharts/StochasticOscillatorChart';
 import ADXChart from '../../InvestmentCharts/ADXChart';
 import ATRChart from '../../InvestmentCharts/ATRChart';
+import OBVChart from '../../InvestmentCharts/OBVChart';
 import TradingMetrics from '../TradingMetrics/TradingMetrics';
 import type Quote_V3 from '../../Lib/Quote_V3';
 import type StandardCharData from '../../Lib/ChartData/StandardChartData';
 import type RSIChartData from '../../Lib/ChartData/RSIChartData';
 import type StochasticChartData from '../../Lib/ChartData/StochasticChartData';
 import type ATRAndADXChartData from '../../Lib/ChartData/ATRAndADXChartData';
+import type OBVChartData from '../../Lib/ChartData/OBVChartData';
 import type { TickerLot } from '../../types';
 import { groupLotsByDate } from '../../utils/purchaseIndicators';
 import type { AllTimeIndicator } from '../../utils/allTimeHighLow';
@@ -41,6 +43,8 @@ interface StockChartDisplayProps {
   last12MoData: AllTimeIndicator[];
   atrAdxChecked: boolean;
   atrAdxData: ATRAndADXChartData[];
+  obvChecked: boolean;
+  obvData: OBVChartData[];
 }
 
 const StockChartDisplay = (props: StockChartDisplayProps) => {
@@ -166,6 +170,27 @@ const StockChartDisplay = (props: StockChartDisplayProps) => {
             />
           </div>
         </>
+      ) : <React.Fragment />}
+
+      {props.obvChecked === true && props.obvData !== undefined && props.obvData.length > 0 ? (
+        <div className='ml-20 mt-5'>
+          <div className="text-1xl text-green-600 font-bold underline h-5">
+            OBV - On Balance Volume (Buying / Selling Pressure)
+          </div>
+          <OBVChart
+            width={props.graphWidth}
+            height={150}
+            data={props.obvData}
+            margin={props.chartMargin}
+            lineWidth={props.widthOfStroke}
+            purchaseData={groupedPurchases}
+            showPurchases={props.buysChecked}
+            athLoData={props.athLoData}
+            showAthLo={props.athLoChecked}
+            last12MoData={filteredLast12MoData}
+            showLast12Mo={props.last12MoChecked}
+          />
+        </div>
       ) : <React.Fragment />}
 
       <div className="text-1xl text-green-600 font-bold underline h-5">
