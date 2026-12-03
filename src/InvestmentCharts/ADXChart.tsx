@@ -60,7 +60,7 @@ const ADXChart = (props: ADXChartProps) => {
         <Legend />
 
         <ReferenceLine y={trendThreshold} label="Trending" stroke="#888" strokeDasharray="4 4" />
-        <Line type="monotone" dataKey="adxValue" name="ADX" strokeWidth={props.lineWidth} stroke="#4f86c6" dot={false} connectNulls={false} />
+        <Line type="monotone" dataKey="adxValue" name="ADX" strokeWidth={props.lineWidth} stroke="#4f86c6" dot={true} connectNulls={false} />
         <Line type="monotone" dataKey="plusDI" name="+DI" strokeWidth={props.lineWidth} stroke="#22c55e" dot={false} connectNulls={false} />
         <Line type="monotone" dataKey="minusDI" name="-DI" strokeWidth={props.lineWidth} stroke="#ef4444" dot={false} connectNulls={false} />
 

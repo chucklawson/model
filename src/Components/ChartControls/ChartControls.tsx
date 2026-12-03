@@ -78,15 +78,6 @@ const ChartControls = (props: ChartControlsProps) => {
           />
           Price to Earnings
         </label>
-
-        <label className='pl-2 pr-2'>
-          <input
-            type="checkbox"
-            checked={props.buysChecked}
-            onChange={props.onBuysChange}
-          />
-          Purchase Indicators
-        </label>
       </div>
 
       <div className='text-1xl text-gray-600 font-bold underline h-5 justify-start mt-6'>
@@ -106,6 +97,15 @@ const ChartControls = (props: ChartControlsProps) => {
             onChange={props.onLast12MoChange}
           />
           Last 12 Months H/L
+        </label>
+
+        <label className='pl-2 pr-2'>
+          <input
+            type="checkbox"
+            checked={props.buysChecked}
+            onChange={props.onBuysChange}
+          />
+          Purchase Indicators
         </label>
       </div>
     </div>

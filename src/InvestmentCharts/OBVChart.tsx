@@ -56,7 +56,7 @@ const OBVChart = (props: OBVChartProps) => {
         <Tooltip />
         <Legend />
 
-        <Line type="monotone" dataKey="obvValue" name="OBV" strokeWidth={props.lineWidth} stroke="#06b6d4" dot={false} connectNulls={false} />
+        <Line type="monotone" dataKey="obvValue" name="OBV" strokeWidth={props.lineWidth} stroke="#06b6d4" dot={true} connectNulls={false} />
 
         {props.showAthLo && props.athLoData?.map((indicator, index) => (
           <ReferenceLine

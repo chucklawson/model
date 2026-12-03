@@ -56,7 +56,7 @@ const ATRChart = (props: ATRChartProps) => {
         <Tooltip />
         <Legend />
 
-        <Line type="monotone" dataKey="atrValue" name="ATR" strokeWidth={props.lineWidth} stroke="#f97316" dot={false} connectNulls={false} />
+        <Line type="monotone" dataKey="atrValue" name="ATR" strokeWidth={props.lineWidth} stroke="#f97316" dot={true} connectNulls={false} />
 
         {/* All-time high/low indicators */}
         {props.showAthLo && props.athLoData?.map((indicator, index) => (
