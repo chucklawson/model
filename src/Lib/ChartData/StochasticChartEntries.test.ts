@@ -497,8 +497,8 @@ describe('StochasticChartEntries', () => {
 
       const result = stochastic.generateTheDataPointsSimpleMovingAverage(3, testData);
 
-      // With 3 data points and lookback 3, loop starts at index 3 which is out of bounds
-      expect(result).toEqual([]);
+      // With exactly 3 data points and lookback 3, returns undefined gracefully.
+      expect(result).toBeUndefined();
     });
   });
 

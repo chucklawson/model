@@ -962,8 +962,8 @@ describe('RSIChartEntries', () => {
       const standardData = createMockHistoricalData(50, '2024-01-01', 100);
       const rsi = new RSIChartEntries(standardData, [], 14);
 
-      // Implementation bug: accessing fullYearOfDataValues[0] on empty array throws error
-      expect(() => rsi.generateRsiValues()).toThrow();
+      // Empty fullYearOfDataValues returns null gracefully.
+      expect(rsi.generateRsiValues()).toBeNull();
     });
 
     it('should handle insufficient data for RSI calculation', () => {
@@ -971,8 +971,8 @@ describe('RSIChartEntries', () => {
       const fullYearData = createMockHistoricalData(10, '2024-01-01', 100);
       const rsi = new RSIChartEntries(standardData, fullYearData, 14);
 
-      // With only 10 days of data but 14-day lookback, will try to access undefined elements
-      expect(() => rsi.generateRsiValues()).toThrow();
+      // With only 10 days of data and a 14-day lookback, returns null gracefully.
+      expect(rsi.generateRsiValues()).toBeNull();
     });
 
     it('should handle very small lookback periods', () => {

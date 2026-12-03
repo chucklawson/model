@@ -101,9 +101,9 @@ export default class StochasticChartEntries {
     {
       //console.log('dataPontsToEvaluate: ' + JSON.stringify(dataPontsToEvaluate))    
       //console.log('generateTheDataPointsSimpleMovingAverage eodResponseInfo.length: ' + eodResponseInfo.length + ', numberOfDaystoLookBack: ' + numberOfDaystoLookBack)
-      if (dataPontsToEvaluate.length < numberOfDaystoLookBack)
+      if (dataPontsToEvaluate.length <= numberOfDaystoLookBack)
       {
-        console.log('Returning: dataPontsToEvaluate.length < numberOfDaystoLookBack')
+        console.log('Returning: dataPontsToEvaluate.length <= numberOfDaystoLookBack')
         return;
       }
 
@@ -149,7 +149,7 @@ export default class StochasticChartEntries {
        let summedCloses = 0.0;
        for (let i = startAddress + 1 - numberOfDaystoLookBack; i < startAddress + 1; ++i)
        {
-         //summedCloses += parseFloat(dataPontsToEvaluate[i].close);
+         if (!dataPontsToEvaluate[i]) return 0.0;
          summedCloses += dataPontsToEvaluate[i].close;
        }
  

@@ -28,6 +28,11 @@ export default class RSIChartEntries {
             return null;
         }
 
+        if (this.fullYearOfDataValues.length <= this.numberOfDaysToLookBack) {
+            console.log('Insufficient data for RSI calculation. Need more than ' + this.numberOfDaysToLookBack + ' bars, have: ' + this.fullYearOfDataValues.length)
+            return null;
+        }
+
         const tempRSIData:RSIChartData[] = [];
 
         //console.log('subsetOfData: ' + JSON.stringify(this.fullYearOfDataValues))
@@ -185,9 +190,10 @@ export default class RSIChartEntries {
         let currentRefClosingPrice=lastClose;
         for(let i=0;i<dataToEvaluate.length;++i)
         {
+          if(!dataToEvaluate[i]) continue;
           if(dataToEvaluate[i].close>currentRefClosingPrice)
           {
-            total+=(dataToEvaluate[i].close-currentRefClosingPrice)            
+            total+=(dataToEvaluate[i].close-currentRefClosingPrice)
           }
           currentRefClosingPrice=dataToEvaluate[i].close
         }
@@ -208,10 +214,10 @@ export default class RSIChartEntries {
         let currentRefClosingPrice=lastClose;
         for(let i=0;i<dataToEvaluate.length;++i)
         {
+          if(!dataToEvaluate[i]) continue;
           if(dataToEvaluate[i].close<currentRefClosingPrice)
           {
             total+=(currentRefClosingPrice-dataToEvaluate[i].close)
-            
           }
           currentRefClosingPrice=dataToEvaluate[i].close
         }
