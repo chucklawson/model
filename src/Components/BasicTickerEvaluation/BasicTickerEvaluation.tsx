@@ -571,12 +571,13 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
     const [athLoChecked, setAthLoChecked] = React.useState(false);
     const athLoChangeHandler = useCallback(() => setAthLoChecked(v => !v), []);
 
-    const { athLoData } = useAllTimeHighLow(tickerToGet, athLoChecked);
-
     const [last12MoChecked, setLast12MoChecked] = React.useState(false);
     const last12MoChangeHandler = useCallback(() => setLast12MoChecked(v => !v), []);
 
-    const { last12MoData } = useLast12MonthsHighLow(tickerToGet, last12MoChecked, startDate, endDate);
+    // Fetch both datasets whenever either checkbox is selected
+    const highLowEnabled = athLoChecked || last12MoChecked;
+    const { athLoData } = useAllTimeHighLow(tickerToGet, highLowEnabled);
+    const { last12MoData } = useLast12MonthsHighLow(tickerToGet, highLowEnabled, startDate, endDate);
 
     // Filter lots for current ticker and date range
     const filteredLots = useMemo(() => {
