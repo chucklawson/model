@@ -558,6 +558,11 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
     const [obvChecked, setObvChecked] = React.useState(false);
     const obvChangeHandler = useCallback(() => setObvChecked(v => !v), []);
 
+    const [emaPeriod, setEmaPeriod] = React.useState(10);
+    const emaPeriodChangeHandler = useCallback((value: number) => {
+        if (value >= 1 && value <= 200) setEmaPeriod(value);
+    }, []);
+
     const [priceEquityChecked, setPriceEquityChecked] = React.useState(false);
     const priceEquityChangeHandler = useCallback(() => {
         setPriceEquityChecked(!priceEquityChecked);
@@ -609,6 +614,7 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
         priceEquityChecked,
         atrAdxChecked,
         obvChecked,
+        emaPeriod,
     });
 
     // Update parent with slope when it changes
@@ -714,6 +720,8 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
             onBuysChange={buysChangeHandler}
             onAthLoChange={athLoChangeHandler}
             onLast12MoChange={last12MoChangeHandler}
+            emaPeriod={emaPeriod}
+            onEmaPeriodChange={emaPeriodChangeHandler}
         />
 
         <div className='text-1xl text-gray-600 font-bold underline justify-start mt-3'>

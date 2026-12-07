@@ -19,6 +19,7 @@ interface UseTechnicalIndicatorsParams {
   priceEquityChecked: boolean;
   atrAdxChecked: boolean;
   obvChecked: boolean;
+  emaPeriod?: number;
 }
 
 interface UseTechnicalIndicatorsResult {
@@ -41,6 +42,7 @@ export function useTechnicalIndicators({
   priceEquityChecked,
   atrAdxChecked,
   obvChecked,
+  emaPeriod = 10,
 }: UseTechnicalIndicatorsParams): UseTechnicalIndicatorsResult {
   const [graphData, setGraphData] = useState<StandardCharData[]>([]);
   const [rsiData, setRsiData] = useState<RSIChartData[]>([]);
@@ -60,9 +62,9 @@ export function useTechnicalIndicators({
 
       // Check if timeSeries needs to be reversed
       if (new Date(timeSeries[timeSeries.length - 1].date) < new Date(timeSeries[timeSeries.length - 2].date)) {
-        newData = calculateAverages.dailyValues(timeSeries.reverse(), adjustedTimeSeries.reverse());
+        newData = calculateAverages.dailyValues(timeSeries.reverse(), adjustedTimeSeries.reverse(), emaPeriod);
       } else {
-        newData = calculateAverages.dailyValues(timeSeries, adjustedTimeSeries);
+        newData = calculateAverages.dailyValues(timeSeries, adjustedTimeSeries, emaPeriod);
       }
 
       // Add Bollinger Bands if checked
@@ -126,7 +128,7 @@ export function useTechnicalIndicators({
       setObvData([]);
       setSlope(0.0);
     }
-  }, [timeSeries, adjustedTimeSeries, statementAnalysisKeyMetrics, bollingerChecked, rsiChecked, stochasticChecked, priceEquityChecked, atrAdxChecked, obvChecked]);
+  }, [timeSeries, adjustedTimeSeries, statementAnalysisKeyMetrics, bollingerChecked, rsiChecked, stochasticChecked, priceEquityChecked, atrAdxChecked, obvChecked, emaPeriod]);
 
   // Calculate slope from graph data
   useEffect(() => {

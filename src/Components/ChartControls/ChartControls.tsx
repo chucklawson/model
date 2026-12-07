@@ -19,6 +19,8 @@ interface ChartControlsProps {
   onBuysChange: () => void;
   onAthLoChange: () => void;
   onLast12MoChange: () => void;
+  emaPeriod: number;
+  onEmaPeriodChange: (value: number) => void;
 }
 
 const ChartControls = (props: ChartControlsProps) => {
@@ -77,6 +79,18 @@ const ChartControls = (props: ChartControlsProps) => {
             onChange={props.onPriceEquityChange}
           />
           Price to Earnings
+        </label>
+
+        <label className='pl-4 pr-2'>
+          EMA Period:
+          <input
+            type="number"
+            min={1}
+            max={200}
+            value={props.emaPeriod}
+            onChange={e => props.onEmaPeriodChange(Number(e.target.value))}
+            className='ml-1 w-14 border border-gray-400 rounded px-1 text-center'
+          />
         </label>
       </div>
 

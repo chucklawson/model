@@ -22,7 +22,7 @@ export class CalculateAverages {
   }
 
 
-  dailyValues(standardValuesIn:HistoricalPriceFull_V3[], adjustedToContainFullYearOfDataValuesIn:HistoricalPriceFull_V3[]) {
+  dailyValues(standardValuesIn:HistoricalPriceFull_V3[], adjustedToContainFullYearOfDataValuesIn:HistoricalPriceFull_V3[], emaPeriod = 10) {
     //console.log("got into dailyValues: ")
     //console.log("valuesIn.length: " + standardValuesIn.length)
     //console.log("adjustedValuesIn.length: " + adjustedToContainFullYearOfDataValuesIn.length)
@@ -51,7 +51,7 @@ export class CalculateAverages {
     accumulatedChartData = standardAverages.generateTheAverages(accumulatedChartData)
     //console.log("Got past accumulatedChartData")
 
-    const numberOfDaysToLookBackExponentially = 10;
+    const numberOfDaysToLookBackExponentially = emaPeriod;
     const exponentialMovingAverages = new ExponentialMovingAverage(adjustedToContainFullYearOfDataValuesIn, numberOfDaysToLookBackExponentially);
     accumulatedChartData = exponentialMovingAverages.generateTheAverages(accumulatedChartData)
 
