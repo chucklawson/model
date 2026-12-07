@@ -110,10 +110,10 @@ export function runEmaLongSimulation(
         addLog(logEntries, i, bar.date, 'IDLE', 'Last bar reached; skipping pending entry');
         state = { phase: 'idle' };
       } else {
-        const atr = state.atr;
+        const atr: number = (state as Extract<EmaPhase, { phase: 'pendingEntry' }>).atr;
         const entryPrice = bar.open + params.slippage;
-        const stopDist = params.stopAtrMult * atr;
-        const stopPrice = entryPrice - stopDist;
+        const stopDist: number = params.stopAtrMult * atr;
+        const stopPrice: number = entryPrice - stopDist;
         const shares = Math.floor(params.riskPerTrade / stopDist);
 
         if (shares === 0) {
@@ -236,5 +236,6 @@ export function runEmaLongSimulation(
     equityCurve,
     finalEquity: equity,
     startingEquity: STARTING_EQUITY,
+    recommendation: null,
   };
 }

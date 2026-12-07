@@ -69,6 +69,10 @@ const BASE_PARAMS: SimulatorParams = {
   maPeriod: 200,
   maSlopeLookback: 20,
   maSlopeThreshold: 2.0,
+  useEma: false,
+  emaPeriod: 10,
+  emaSlopeThreshold: 0,
+  emaSlopeExitThreshold: 0,
 };
 
 function makeIndicators(entries: [string, BarIndicators][]): Map<string, BarIndicators> {

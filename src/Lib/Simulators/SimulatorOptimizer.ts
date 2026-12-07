@@ -17,7 +17,7 @@ export function generateCombinations(baseParams: SimulatorParams, isLong: boolea
   for (let mask = 1; mask < (1 << n); mask++) {
     const params: SimulatorParams = { ...baseParams };
     for (let i = 0; i < n; i++) {
-      (params as Record<string, unknown>)[toggleKeys[i]] = !!(mask & (1 << i));
+      (params as unknown as Record<string, unknown>)[toggleKeys[i]] = !!(mask & (1 << i));
     }
     combinations.push(params);
   }

@@ -51,7 +51,7 @@ function checkSetup(bar: AdjBar, ind: BarIndicators, params: SimulatorParams): b
   ) return false;
   if (
     params.useEma &&
-    ind.emaSlope !== null &&
+    ind.emaSlope != null &&
     ind.emaSlope < params.emaSlopeThreshold
   ) return false;
   return (

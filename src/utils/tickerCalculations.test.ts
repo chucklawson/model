@@ -664,7 +664,9 @@ describe('tickerCalculations', () => {
           earliestPurchase: '2024-01-15',
           latestPurchase: '2024-01-15',
           portfolios: ['Tech'],
-          positionType: 'long' as const
+          positionType: 'long' as const,
+          todayShares: 0,
+          todayAvgCost: 0,
         },
         {
           ticker: 'MSFT',
@@ -678,7 +680,9 @@ describe('tickerCalculations', () => {
           earliestPurchase: '2024-02-01',
           latestPurchase: '2024-02-01',
           portfolios: ['Tech'],
-          positionType: 'long' as const
+          positionType: 'long' as const,
+          todayShares: 0,
+          todayAvgCost: 0,
         },
       ];
 
@@ -708,7 +712,9 @@ describe('tickerCalculations', () => {
           earliestPurchase: '2024-01-15',
           latestPurchase: '2024-01-15',
           portfolios: ['Tech'],
-          positionType: 'long' as const
+          positionType: 'long' as const,
+          todayShares: 0,
+          todayAvgCost: 0,
         },
       ];
 
@@ -739,7 +745,9 @@ describe('tickerCalculations', () => {
           earliestPurchase: '2024-01-15',
           latestPurchase: '2024-01-15',
           portfolios: ['Tech'],
-          positionType: 'long' as const
+          positionType: 'long' as const,
+          todayShares: 0,
+          todayAvgCost: 0,
         },
         {
           ticker: 'T',
@@ -753,7 +761,9 @@ describe('tickerCalculations', () => {
           earliestPurchase: '2024-02-01',
           latestPurchase: '2024-02-01',
           portfolios: ['Dividend'],
-          positionType: 'long' as const
+          positionType: 'long' as const,
+          todayShares: 0,
+          todayAvgCost: 0,
         },
       ];
 
@@ -783,7 +793,9 @@ describe('tickerCalculations', () => {
           earliestPurchase: '2024-01-15',
           latestPurchase: '2024-01-15',
           portfolios: ['Dividend'],
-          positionType: 'long' as const
+          positionType: 'long' as const,
+          todayShares: 0,
+          todayAvgCost: 0,
         },
       ];
 
@@ -807,7 +819,9 @@ describe('tickerCalculations', () => {
           earliestPurchase: '2024-01-15',
           latestPurchase: '2024-01-15',
           portfolios: ['Tech'],
-          positionType: 'long' as const
+          positionType: 'long' as const,
+          todayShares: 0,
+          todayAvgCost: 0,
         },
       ];
 
@@ -831,7 +845,9 @@ describe('tickerCalculations', () => {
           earliestPurchase: '2024-01-15',
           latestPurchase: '2024-01-15',
           portfolios: ['Tech'],
-          positionType: 'long' as const
+          positionType: 'long' as const,
+          todayShares: 0,
+          todayAvgCost: 0,
         },
         {
           ticker: 'HIGH_YIELD',
@@ -845,7 +861,9 @@ describe('tickerCalculations', () => {
           earliestPurchase: '2024-02-01',
           latestPurchase: '2024-02-01',
           portfolios: ['Dividend'],
-          positionType: 'long' as const
+          positionType: 'long' as const,
+          todayShares: 0,
+          todayAvgCost: 0,
         },
       ];
 
