@@ -48,7 +48,9 @@ export function computeEmaIndicators(
       const idx = emaDates.indexOf(bar.date);
       if (idx > 0) {
         const prevEma = emaPoints[idx - 1].calculatedValue;
-        emaSlope = Number((emaValue - prevEma).toFixed(2));
+        emaSlope = prevEma !== 0
+          ? Number(((emaValue - prevEma) / prevEma * 100).toFixed(4))
+          : null;
       }
     }
 

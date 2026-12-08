@@ -124,7 +124,9 @@
       "Bash(Select-Object -Last 80)",
       "Bash(Get-Content *)",
       "Bash(Format-Table)",
-      "Bash(Get-ChildItem -Path D:\\\\awsGitRepos\\\\model -Directory)"
+      "Bash(Get-ChildItem -Path D:\\\\awsGitRepos\\\\model -Directory)",
+      "Bash(echo \"Exit: $?\")",
+      "Bash(Get-ChildItem *)"
     ],
     "deny": [],
     "ask": []

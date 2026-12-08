@@ -200,7 +200,7 @@ export function runEmaLongSimulation(
         if (pos.pendingExit === null && slope !== null && slope <= params.sellSlope) {
           pos.pendingExit = 'ema_sell';
           addLog(logEntries, i, bar.date, 'EMA_SELL',
-            `EMA slope ${slope.toFixed(2)} <= sellSlope ${params.sellSlope}; will exit next open`);
+            `EMA slope ${slope.toFixed(3)}% <= sellSlope ${params.sellSlope}%; will exit next open`);
         } else if (pos.pendingExit === null && pos.barsHeld >= params.timeStopBars) {
           pos.pendingExit = 'time_stop';
           addLog(logEntries, i, bar.date, 'TIME_STOP',
@@ -219,7 +219,7 @@ export function runEmaLongSimulation(
       const atr = ind.atr ?? null;
       if (slope !== null && slope >= params.buySlope && atr !== null && atr > 0) {
         addLog(logEntries, i, bar.date, 'EMA_BUY',
-          `EMA slope ${slope.toFixed(2)} >= buySlope ${params.buySlope}; pending entry next bar`);
+          `EMA slope ${slope.toFixed(3)}% >= buySlope ${params.buySlope}%; pending entry next bar`);
         state = { phase: 'pendingEntry', atr };
       }
     }

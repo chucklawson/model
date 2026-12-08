@@ -148,16 +148,16 @@ export default function EmaLongSimulatorInputPanel({ onRun, onOptimizePeriod, lo
           </div>
           <div>
             <label className={labelCls}>Buy ≥</label>
-            <input type="number" className={inputCls} value={buySlope} step="0.1"
+            <input type="number" className={inputCls} value={buySlope} step="0.01"
               onChange={e => setBuySlope(Number(e.target.value))} />
           </div>
           <div>
             <label className={labelCls}>Sell ≤</label>
-            <input type="number" className={inputCls} value={sellSlope} step="0.1"
+            <input type="number" className={inputCls} value={sellSlope} step="0.01"
               onChange={e => setSellSlope(Number(e.target.value))} />
           </div>
         </div>
-        <div className="text-xs text-slate-500 mt-1">Slope = EMA[i] − EMA[i−1]</div>
+        <div className="text-xs text-slate-500 mt-1">Slope = % change/day (price-normalized)</div>
       </div>
 
       <div>

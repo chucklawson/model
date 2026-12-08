@@ -128,16 +128,16 @@ export default function BatchEmaLongConfigPanel({
         <div className="grid grid-cols-2 gap-2">
           <div>
             <label className={labelCls}>Buy ≥</label>
-            <input type="number" className={inputCls} value={buySlope} step="0.1"
+            <input type="number" className={inputCls} value={buySlope} step="0.01"
               onChange={e => setBuySlope(Number(e.target.value))} />
           </div>
           <div>
             <label className={labelCls}>Sell ≤</label>
-            <input type="number" className={inputCls} value={sellSlope} step="0.1"
+            <input type="number" className={inputCls} value={sellSlope} step="0.01"
               onChange={e => setSellSlope(Number(e.target.value))} />
           </div>
         </div>
-        <p className="text-xs text-slate-500 mt-1">Period swept 2–225 (step 1); best per ticker applied.</p>
+        <p className="text-xs text-slate-500 mt-1">Slope = % change/day (price-normalized). Period swept 2–225 (step 1); best per ticker applied.</p>
       </div>
 
       <button
