@@ -4,12 +4,14 @@ import ShortMeanReversionModal from '../../Components/SimulatorModal/ShortMeanRe
 import LongMeanReversionModal from '../../Components/SimulatorModal/LongMeanReversionModal';
 import EmaLongSimulatorModal from '../../Components/SimulatorModal/EmaLongSimulatorModal';
 import BatchShortOptimizerModal from '../../Components/SimulatorModal/BatchShortOptimizerModal';
+import BatchEmaLongOptimizerModal from '../../Components/SimulatorModal/BatchEmaLongOptimizerModal';
 
 function Simulators() {
   const [showShortMeanReversion, setShowShortMeanReversion] = useState(false);
   const [showLongMeanReversion, setShowLongMeanReversion] = useState(false);
   const [showEmaLong, setShowEmaLong] = useState(false);
   const [showBatchShort, setShowBatchShort] = useState(false);
+  const [showBatchEmaLong, setShowBatchEmaLong] = useState(false);
 
   useEffect(() => {
     document.title = 'Simulators';
@@ -165,6 +167,40 @@ function Simulators() {
           </button>
         </div>
 
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-violet-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-violet-100 p-3 rounded-lg">
+              <Activity className="text-violet-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">Batch EMA Long Optimizer</h3>
+              <span className="text-xs text-violet-600 font-semibold">PORTFOLIO TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Run the EMA Long Trend period optimizer across every ticker in selected portfolios.
+            Sweeps periods 2–225 (step 1) to find the best EMA for each ticker independently.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• Selects tickers from your portfolios automatically</li>
+            <li>• Sweeps EMA periods 2–225 to maximize profit per ticker</li>
+            <li>• Spreadsheet view: best period, win rate, P&amp;L, drawdown</li>
+            <li>• Compare strategy return vs. ticker buy-and-hold</li>
+          </ul>
+
+          <button
+            onClick={() => setShowBatchEmaLong(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-violet-600 to-indigo-600 text-white
+                       rounded-lg font-bold hover:from-violet-700 hover:to-indigo-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Optimizer
+          </button>
+        </div>
+
       </div>
 
       {showShortMeanReversion && (
@@ -178,6 +214,9 @@ function Simulators() {
       )}
       {showBatchShort && (
         <BatchShortOptimizerModal onClose={() => setShowBatchShort(false)} />
+      )}
+      {showBatchEmaLong && (
+        <BatchEmaLongOptimizerModal onClose={() => setShowBatchEmaLong(false)} />
       )}
     </div>
   );

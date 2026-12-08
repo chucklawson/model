@@ -1,0 +1,381 @@
+import { useState, useEffect, useCallback } from 'react';
+import { X } from 'lucide-react';
+import { generateClient } from 'aws-amplify/data';
+import type { Schema } from '../../../amplify/data/resource';
+import type { EmaSimulatorParams } from '../../Lib/Simulators/EmaSimulatorTypes';
+import { applyAdjustment } from '../../Lib/Simulators/SimulatorIndicators';
+import { computeEmaIndicators } from '../../Lib/Simulators/EmaSimulatorIndicators';
+import { runEmaLongSimulation } from '../../Lib/Simulators/EmaLongSimulatorEngine';
+import { runEmaOptimizer } from '../../Lib/Simulators/EmaOptimizer';
+import { computeSummary } from '../../Lib/Simulators/SimulatorMetrics';
+import { callFmpApi } from '../../utils/fmpApiClient';
+import type HistoricalPriceFull_V3 from '../../Lib/HistoricalPriceFull_V3';
+import type { Portfolio, TickerLot } from '../../types';
+import BatchEmaLongConfigPanel from './BatchEmaLongConfigPanel';
+import logger from '../../utils/logger';
+
+interface DividendRecord { date: string; dividend: number; }
+
+interface TickerResult {
+  ticker: string;
+  status: 'pending' | 'running' | 'done' | 'error';
+  bestPeriod: number | null;
+  tradeCount: number;
+  winRate: number;
+  avgPnl: number;
+  totalNetPnl: number;
+  maxDrawdown: number;
+  finalEquity: number;
+  tickerReturn: number | null;
+  errorMsg?: string;
+}
+
+function warmupStartDate(startDate: string): string {
+  const d = new Date(startDate);
+  d.setDate(d.getDate() - 210);
+  return d.toISOString().slice(0, 10);
+}
+
+interface Props {
+  onClose: () => void;
+}
+
+const client = generateClient<Schema>();
+
+export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
+  const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
+  const [lots, setLots] = useState<TickerLot[]>([]);
+  const [selectedPortfolios, setSelectedPortfolios] = useState<string[]>(['General', 'Reserve', 'Rollover', 'Roth-Jpm']);
+  const [results, setResults] = useState<TickerResult[]>([]);
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+
+  useEffect(() => {
+    const portfolioSub = client.models.Portfolio.observeQuery().subscribe({
+      next: ({ items }) => {
+        setPortfolios(items.map(item => ({
+          id: item.id,
+          name: item.name,
+          description: item.description ?? '',
+          createdAt: item.createdAt ?? undefined,
+          updatedAt: item.updatedAt ?? undefined,
+          owner: item.owner ?? undefined,
+        })));
+      },
+      error: (err: Error) => logger.error({ error: err }, 'BatchEmaOptimizer: Portfolio subscription error'),
+    });
+
+    const lotSub = client.models.TickerLot.observeQuery().subscribe({
+      next: ({ items }) => {
+        setLots(items
+          .filter(item => item !== null)
+          .map(item => ({
+            id: item.id,
+            ticker: item.ticker,
+            shares: item.shares,
+            costPerShare: item.costPerShare,
+            purchaseDate: item.purchaseDate,
+            portfolios: (item.portfolios ?? []).filter((p: string | null): p is string => p !== null),
+            calculateAccumulatedProfitLoss: item.calculateAccumulatedProfitLoss ?? true,
+            isDividend: item.isDividend ?? false,
+            isShort: item.isShort ?? false,
+            baseYield: item.baseYield ?? 0,
+            notes: item.notes ?? '',
+            totalCost: item.totalCost ?? item.shares * item.costPerShare,
+            createdAt: item.createdAt ?? undefined,
+            updatedAt: item.updatedAt ?? undefined,
+            owner: item.owner ?? undefined,
+          }))
+        );
+      },
+      error: (err: Error) => logger.error({ error: err }, 'BatchEmaOptimizer: TickerLot subscription error'),
+    });
+
+    return () => {
+      portfolioSub.unsubscribe();
+      lotSub.unsubscribe();
+    };
+  }, []);
+
+  const handleTogglePortfolio = useCallback((name: string) => {
+    setSelectedPortfolios(prev =>
+      prev.includes(name) ? prev.filter(p => p !== name) : [...prev, name]
+    );
+  }, []);
+
+  const handleRun = useCallback(async (baseParams: Omit<EmaSimulatorParams, 'ticker'>) => {
+    const tickerSet = new Set<string>();
+    for (const lot of lots) {
+      if (lot.portfolios.some(p => selectedPortfolios.includes(p))) {
+        tickerSet.add(lot.ticker.toUpperCase());
+      }
+    }
+    const tickers = Array.from(tickerSet).sort();
+
+    if (tickers.length === 0) return;
+
+    setRunning(true);
+    setProgress({ done: 0, total: tickers.length });
+    setResults(tickers.map(ticker => ({
+      ticker,
+      status: 'pending',
+      bestPeriod: null,
+      tradeCount: 0,
+      winRate: 0,
+      avgPnl: 0,
+      totalNetPnl: 0,
+      maxDrawdown: 0,
+      finalEquity: 10_000,
+      tickerReturn: null,
+    })));
+
+    for (let i = 0; i < tickers.length; i++) {
+      const ticker = tickers[i];
+
+      setResults(prev => prev.map(r =>
+        r.ticker === ticker ? { ...r, status: 'running' } : r
+      ));
+
+      try {
+        const warmup = warmupStartDate(baseParams.startDate);
+
+        const [priceResp, divResp] = await Promise.all([
+          callFmpApi<{ historical: HistoricalPriceFull_V3[] }>({
+            endpoint: `/api/v3/historical-price-full/${ticker}`,
+            queryParams: { from: warmup, to: baseParams.endDate },
+          }),
+          callFmpApi<{ historical: DividendRecord[] }>({
+            endpoint: `/api/v3/stock_dividend/${ticker}`,
+            queryParams: { from: baseParams.startDate, to: baseParams.endDate },
+          }).catch(() => ({ historical: [] as DividendRecord[] })),
+        ]);
+
+        if (!priceResp.historical || priceResp.historical.length === 0) {
+          throw new Error(`No price data for ${ticker}`);
+        }
+
+        const chronological = [...priceResp.historical].reverse();
+        const adjusted = applyAdjustment(chronological);
+        const displayRange = adjusted.filter(b => b.date >= baseParams.startDate);
+
+        if (displayRange.length === 0) {
+          throw new Error('No bars in date range');
+        }
+
+        const divMap = new Map<string, number>();
+        if (divResp.historical) {
+          for (const d of divResp.historical) {
+            if (d.dividend > 0) divMap.set(d.date, d.dividend);
+          }
+        }
+
+        const paramsForTicker: EmaSimulatorParams = { ...baseParams, ticker };
+
+        const optimizerResults = await runEmaOptimizer(
+          adjusted,
+          divMap,
+          paramsForTicker,
+          2,
+          225,
+          1,
+          () => {},
+        );
+
+        if (optimizerResults.length === 0) {
+          throw new Error('Optimizer returned no results');
+        }
+
+        const best = optimizerResults[0];
+        const bestParams: EmaSimulatorParams = { ...best.params, ticker };
+
+        const indicators = computeEmaIndicators(adjusted, displayRange, bestParams);
+
+        if (indicators.size === 0) {
+          throw new Error('Not enough warm-up data for indicators');
+        }
+
+        const adjBars = displayRange.map(b => ({
+          date: b.date,
+          open: b.open,
+          high: b.high,
+          low: b.low,
+          close: b.close,
+          volume: b.volume,
+        }));
+
+        const simResult = runEmaLongSimulation(adjBars, indicators, divMap, bestParams);
+        const summary = computeSummary(simResult.trades, simResult.equityCurve, simResult.startingEquity);
+
+        const tickerReturn = displayRange.length >= 2
+          ? (displayRange[displayRange.length - 1].close - displayRange[0].open) / displayRange[0].open * 100
+          : null;
+
+        setResults(prev => prev.map(r =>
+          r.ticker === ticker ? {
+            ticker,
+            status: 'done',
+            bestPeriod: bestParams.emaPeriod,
+            tradeCount: summary.tradeCount,
+            winRate: summary.winRate,
+            avgPnl: summary.avgNetPnl,
+            totalNetPnl: summary.totalNetPnl,
+            maxDrawdown: summary.maxDrawdown,
+            finalEquity: simResult.finalEquity,
+            tickerReturn,
+          } : r
+        ));
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Error';
+        logger.error({ error: err, ticker }, 'BatchEmaOptimizer: ticker failed');
+        setResults(prev => prev.map(r =>
+          r.ticker === ticker ? { ...r, status: 'error', errorMsg: msg } : r
+        ));
+      }
+
+      setProgress({ done: i + 1, total: tickers.length });
+    }
+
+    setRunning(false);
+  }, [lots, selectedPortfolios]);
+
+  const doneCount = results.filter(r => r.status === 'done').length;
+  const totalNetPnlAll = results.filter(r => r.status === 'done').reduce((s, r) => s + r.totalNetPnl, 0);
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/80 flex items-stretch justify-stretch overflow-hidden">
+      <div className="flex flex-col w-full h-full bg-slate-900 text-white overflow-hidden">
+
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 py-3 bg-slate-800 border-b border-slate-700 flex-shrink-0">
+          <h2 className="text-lg font-bold text-indigo-300">Batch EMA Long Optimizer</h2>
+          <div className="flex items-center gap-4">
+            {running && (
+              <span className="text-sm text-slate-400">
+                {progress.done} / {progress.total} tickers complete
+              </span>
+            )}
+            {doneCount > 0 && !running && (
+              <span className={`text-sm font-mono font-bold ${totalNetPnlAll >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                Portfolio Net P&amp;L: {totalNetPnlAll >= 0 ? '+' : ''}{totalNetPnlAll.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+              </span>
+            )}
+            <button onClick={onClose} className="p-1.5 hover:bg-slate-700 rounded-lg transition-colors">
+              <X size={20} />
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="flex flex-1 min-h-0 overflow-hidden">
+
+          {/* Left: config panel */}
+          <div className="overflow-y-auto flex-shrink-0 p-3">
+            <BatchEmaLongConfigPanel
+              portfolios={portfolios}
+              selectedPortfolios={selectedPortfolios}
+              onTogglePortfolio={handleTogglePortfolio}
+              onRun={handleRun}
+              running={running}
+            />
+          </div>
+
+          {/* Right: results table */}
+          <div className="flex flex-col flex-1 min-w-0 p-3 gap-2 overflow-y-auto">
+
+            {running && (
+              <div className="bg-slate-800 rounded-lg px-4 py-3 text-sm flex-shrink-0">
+                <div className="flex justify-between text-slate-300 mb-1.5">
+                  <span>Optimizing… {progress.done} / {progress.total} tickers</span>
+                </div>
+                <div className="w-full bg-slate-700 rounded-full h-2">
+                  <div
+                    className="bg-indigo-400 h-2 rounded-full transition-all"
+                    style={{ width: progress.total > 0 ? `${(progress.done / progress.total) * 100}%` : '0%' }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {results.length > 0 && (
+              <div className="bg-slate-800 rounded-lg overflow-hidden flex-shrink-0">
+                <table className="w-full text-xs text-left">
+                  <thead>
+                    <tr className="text-slate-400 border-b border-slate-700 bg-slate-800/80">
+                      <th className="px-3 py-2 font-semibold">Ticker</th>
+                      <th className="px-3 py-2 font-semibold text-right">Best EMA</th>
+                      <th className="px-3 py-2 font-semibold text-right">Trades</th>
+                      <th className="px-3 py-2 font-semibold text-right">Win Rate</th>
+                      <th className="px-3 py-2 font-semibold text-right">Avg P&amp;L</th>
+                      <th className="px-3 py-2 font-semibold text-right">Total P&amp;L</th>
+                      <th className="px-3 py-2 font-semibold text-right">Max DD</th>
+                      <th className="px-3 py-2 font-semibold text-right">Equity</th>
+                      <th className="px-3 py-2 font-semibold text-right">Ticker Ret</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {results.map((r, i) => (
+                      <tr
+                        key={r.ticker}
+                        className={`border-b border-slate-700/50 ${i % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/60'}`}
+                      >
+                        <td className="px-3 py-2 font-mono font-bold text-white">{r.ticker}</td>
+                        <td className="px-3 py-2 text-right font-mono text-indigo-300">
+                          {r.status === 'running' && <span className="text-indigo-400 animate-pulse">running…</span>}
+                          {r.status === 'pending' && <span className="text-slate-500">pending</span>}
+                          {r.status === 'error' && <span className="text-red-400 truncate max-w-20" title={r.errorMsg}>error</span>}
+                          {r.status === 'done' && <span className="font-bold">{r.bestPeriod}</span>}
+                        </td>
+                        <td className="px-3 py-2 text-right text-slate-300">
+                          {r.status === 'done' ? r.tradeCount : '—'}
+                        </td>
+                        <td className="px-3 py-2 text-right text-slate-300">
+                          {r.status === 'done' ? `${(r.winRate * 100).toFixed(0)}%` : '—'}
+                        </td>
+                        <td className={`px-3 py-2 text-right font-mono ${r.status === 'done' ? (r.avgPnl >= 0 ? 'text-green-400' : 'text-red-400') : 'text-slate-500'}`}>
+                          {r.status === 'done'
+                            ? `${r.avgPnl >= 0 ? '+' : ''}${r.avgPnl.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}`
+                            : '—'}
+                        </td>
+                        <td className={`px-3 py-2 text-right font-mono ${r.status === 'done' ? (r.totalNetPnl >= 0 ? 'text-green-400' : 'text-red-400') : 'text-slate-500'}`}>
+                          {r.status === 'done' ? (
+                            <>
+                              {r.totalNetPnl >= 0 ? '+' : ''}{r.totalNetPnl.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                              <span className="text-slate-400 ml-1">
+                                ({r.totalNetPnl >= 0 ? '+' : ''}{(r.totalNetPnl / 10000 * 100).toFixed(1)}%)
+                              </span>
+                            </>
+                          ) : '—'}
+                        </td>
+                        <td className="px-3 py-2 text-right text-red-400 font-mono">
+                          {r.status === 'done'
+                            ? `−${r.maxDrawdown.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}`
+                            : '—'}
+                        </td>
+                        <td className={`px-3 py-2 text-right font-mono ${r.status === 'done' ? (r.finalEquity >= 10000 ? 'text-green-400' : 'text-red-400') : 'text-slate-500'}`}>
+                          {r.status === 'done'
+                            ? r.finalEquity.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+                            : '—'}
+                        </td>
+                        <td className={`px-3 py-2 text-right font-mono ${r.tickerReturn !== null ? (r.tickerReturn >= 0 ? 'text-green-400' : 'text-red-400') : 'text-slate-500'}`}>
+                          {r.tickerReturn !== null
+                            ? `${r.tickerReturn >= 0 ? '+' : ''}${r.tickerReturn.toFixed(1)}%`
+                            : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {results.length === 0 && !running && (
+              <div className="flex-1 flex items-center justify-center text-slate-500 text-sm">
+                Select portfolios and click Run Batch Optimizer to begin.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

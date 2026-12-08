@@ -44,7 +44,7 @@ const client = generateClient<Schema>();
 export default function BatchShortOptimizerModal({ onClose }: Props) {
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
   const [lots, setLots] = useState<TickerLot[]>([]);
-  const [selectedPortfolios, setSelectedPortfolios] = useState<string[]>([]);
+  const [selectedPortfolios, setSelectedPortfolios] = useState<string[]>(['General', 'Reserve', 'Rollover', 'Roth-Jpm']);
   const [results, setResults] = useState<TickerResult[]>([]);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });

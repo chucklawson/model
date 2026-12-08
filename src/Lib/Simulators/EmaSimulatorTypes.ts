@@ -24,7 +24,7 @@ export const EMA_DEFAULT_PARAMS: Omit<EmaSimulatorParams, 'ticker' | 'startDate'
   sellSlope: -0.5,
   atrPeriod: 14,
   stopAtrMult: 2,
-  timeStopBars: 20,
+  timeStopBars: 90,
   initialShares: 0,
   initialPrice: 0,
 };

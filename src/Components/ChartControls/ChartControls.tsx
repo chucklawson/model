@@ -21,6 +21,9 @@ interface ChartControlsProps {
   onLast12MoChange: () => void;
   emaPeriod: number;
   onEmaPeriodChange: (value: number) => void;
+  onOptimizeEma: () => void;
+  isOptimizingEma: boolean;
+  emaRecommendation: 'buy' | 'sell' | 'hold' | null;
 }
 
 const ChartControls = (props: ChartControlsProps) => {
@@ -81,17 +84,6 @@ const ChartControls = (props: ChartControlsProps) => {
           Price to Earnings
         </label>
 
-        <label className='pl-4 pr-2'>
-          EMA Period:
-          <input
-            type="number"
-            min={1}
-            max={200}
-            value={props.emaPeriod}
-            onChange={e => props.onEmaPeriodChange(Number(e.target.value))}
-            className='ml-1 w-14 border border-gray-400 rounded px-1 text-center'
-          />
-        </label>
       </div>
 
       <div className='text-1xl text-gray-600 font-bold underline h-5 justify-start mt-6'>
@@ -121,6 +113,37 @@ const ChartControls = (props: ChartControlsProps) => {
           />
           Purchase Indicators
         </label>
+
+        <label className='pl-4 pr-2'>
+          EMA Period:
+          <input
+            type="number"
+            min={1}
+            max={225}
+            value={props.emaPeriod}
+            onChange={e => props.onEmaPeriodChange(Number(e.target.value))}
+            className='ml-1 w-14 border border-gray-400 rounded px-1 text-center'
+          />
+        </label>
+
+        <button
+          onClick={props.onOptimizeEma}
+          disabled={props.isOptimizingEma}
+          title="Find best EMA period (2–225) using EMA Long Trend optimizer"
+          className='ml-2 px-2 py-0.5 text-xs font-semibold rounded border border-gray-400 text-gray-600 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed'
+        >
+          {props.isOptimizingEma ? 'Fitting…' : 'Auto-Fit'}
+        </button>
+
+        {props.emaRecommendation === 'buy' && (
+          <span className='ml-2 px-2 py-0.5 text-xs font-bold rounded-full bg-green-500 text-white'>BUY</span>
+        )}
+        {props.emaRecommendation === 'sell' && (
+          <span className='ml-2 px-2 py-0.5 text-xs font-bold rounded-full bg-red-500 text-white'>SELL</span>
+        )}
+        {props.emaRecommendation === 'hold' && (
+          <span className='ml-2 px-2 py-0.5 text-xs font-bold rounded-full bg-amber-500 text-white'>HOLD</span>
+        )}
       </div>
     </div>
   );

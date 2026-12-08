@@ -45,6 +45,7 @@ interface StockChartDisplayProps {
   atrAdxData: ATRAndADXChartData[];
   obvChecked: boolean;
   obvData: OBVChartData[];
+  emaPeriod: number;
 }
 
 const StockChartDisplay = (props: StockChartDisplayProps) => {
@@ -81,6 +82,7 @@ const StockChartDisplay = (props: StockChartDisplayProps) => {
           showAthLo={props.athLoChecked}
           last12MoData={filteredLast12MoData}
           showLast12Mo={props.last12MoChecked}
+          emaPeriod={props.emaPeriod}
         />
       </div>
 

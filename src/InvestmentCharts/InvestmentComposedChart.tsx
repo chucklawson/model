@@ -58,6 +58,7 @@ interface InvestmentComposedChartProps{
   showAthLo?: boolean,
   last12MoData?: AllTimeIndicator[],
   showLast12Mo?: boolean,
+  emaPeriod?: number,
 }
 const InvestmentComposedChar = (props:InvestmentComposedChartProps) => {
     // Match purchases with chart data
@@ -99,7 +100,7 @@ const InvestmentComposedChar = (props:InvestmentComposedChartProps) => {
                 <Area type="monotone" dataKey="dailyClosingPrice" stroke="#8884d8" strokeWidth={props.lineWidth} fillOpacity={1} fill="url(#colorGreenFill)"dot={true} />
            
                 <Line type="monotone" dataKey="simpleMovingAverage" strokeWidth={props.lineWidth} stroke="#095cb5" dot={false} />
-                <Line type="monotone" dataKey="expMovingAverage" strokeWidth={props.lineWidth} stroke="#b50909"  /> 
+                <Line type="monotone" dataKey="expMovingAverage" name={`expMovingAverage-${props.emaPeriod ?? 10}`} strokeWidth={props.lineWidth} stroke="#b50909"  /> 
 
                 <Line type="monotone" dataKey="twoHundredDayMovingAverage" strokeWidth={props.lineWidth} stroke="#1FF7EA" dot={false} /> 
                 <Line type="monotone" dataKey="fiftyDayMovingAverage" strokeWidth={props.lineWidth} stroke="#F792C8" dot={false} /> 
