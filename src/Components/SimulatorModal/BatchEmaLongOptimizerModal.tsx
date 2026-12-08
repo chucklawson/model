@@ -269,6 +269,7 @@ export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
             {doneCount > 0 && !running && (
               <span className={`text-sm font-mono font-bold ${totalNetPnlAll >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                 Portfolio Net P&amp;L: {totalNetPnlAll >= 0 ? '+' : ''}{totalNetPnlAll.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                {' '}({totalNetPnlAll >= 0 ? '+' : ''}{(totalNetPnlAll / (doneCount * 10_000) * 100).toFixed(1)}%)
               </span>
             )}
             <button onClick={onClose} className="p-1.5 hover:bg-slate-700 rounded-lg transition-colors">
