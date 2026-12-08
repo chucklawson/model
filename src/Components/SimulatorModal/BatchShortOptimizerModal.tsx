@@ -242,6 +242,15 @@ export default function BatchShortOptimizerModal({ onClose }: Props) {
   const doneCount = results.filter(r => r.status === 'done').length;
   const totalNetPnlAll = results.filter(r => r.status === 'done').reduce((s, r) => s + r.totalNetPnl, 0);
 
+  function errorLabel(msg?: string): string {
+    if (!msg) return 'Error';
+    if (msg.includes('warm-up') || msg.includes('indicators')) return 'Insufficient data';
+    if (msg.includes('No price data')) return 'No price data';
+    if (msg.includes('No bars')) return 'No data in range';
+    if (msg.includes('no results') || msg.includes('No results')) return 'Too little data';
+    return 'Error';
+  }
+
   function badgeEl(rec: Recommendation) {
     if (rec === 'short') return <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-red-600 text-white">SHORT</span>;
     if (rec === 'hold') return <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-600 text-white">HOLD</span>;
@@ -336,7 +345,7 @@ export default function BatchShortOptimizerModal({ onClose }: Props) {
                             <span className="text-slate-500">pending</span>
                           )}
                           {r.status === 'error' && (
-                            <span className="text-red-400 truncate max-w-20" title={r.errorMsg}>error</span>
+                            <span className="text-red-400 text-xs italic" title={r.errorMsg}>{errorLabel(r.errorMsg)}</span>
                           )}
                           {r.status === 'done' && badgeEl(r.recommendation)}
                         </td>

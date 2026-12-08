@@ -253,6 +253,15 @@ export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
   const doneCount = results.filter(r => r.status === 'done').length;
   const totalNetPnlAll = results.filter(r => r.status === 'done').reduce((s, r) => s + r.totalNetPnl, 0);
 
+  function errorLabel(msg?: string): string {
+    if (!msg) return 'Error';
+    if (msg.includes('warm-up') || msg.includes('indicators')) return 'Insufficient data';
+    if (msg.includes('No price data')) return 'No price data';
+    if (msg.includes('No bars')) return 'No data in range';
+    if (msg.includes('no results') || msg.includes('No results')) return 'Too little data';
+    return 'Error';
+  }
+
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-stretch justify-stretch overflow-hidden">
       <div className="flex flex-col w-full h-full bg-slate-900 text-white overflow-hidden">
@@ -336,7 +345,7 @@ export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
                         <td className="px-3 py-2">
                           {r.status === 'running' && <span className="text-indigo-400 animate-pulse text-xs">running…</span>}
                           {r.status === 'pending' && <span className="text-slate-500 text-xs">pending</span>}
-                          {r.status === 'error' && <span className="text-red-400 text-xs" title={r.errorMsg}>error</span>}
+                          {r.status === 'error' && <span className="text-red-400 text-xs italic" title={r.errorMsg}>{errorLabel(r.errorMsg)}</span>}
                           {r.status === 'done' && r.recommendation === 'buy' && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-green-600 text-white">BUY</span>}
                           {r.status === 'done' && r.recommendation === 'sell' && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-red-600 text-white">SELL</span>}
                           {r.status === 'done' && r.recommendation === 'hold' && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-600 text-white">HOLD</span>}

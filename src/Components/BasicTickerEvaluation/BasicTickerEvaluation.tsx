@@ -573,15 +573,22 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
     const [isOptimizingEma, setIsOptimizingEma] = React.useState(false);
     const [emaRecommendation, setEmaRecommendation] = React.useState<'buy' | 'sell' | 'hold' | null>(null);
     const emaOptimizePendingRef = useRef(false);
+    const emaOptDatesRef = useRef<{ startDate: string; endDate: string } | null>(null);
     const { adjustedData: emaOptData, dividends: emaOptDividends, loading: emaOptLoading, fetch: fetchEmaOptData } = useSimulatorData();
 
     const handleOptimizeEma = useCallback(() => {
-        if (!tickerToGet || !startDate || !endDate) return;
+        if (!tickerToGet) return;
+        const optEnd = new Date();
+        const optStart = new Date();
+        optStart.setFullYear(optEnd.getFullYear() - 2);
+        const optStartDate = optStart.toISOString().slice(0, 10);
+        const optEndDate = optEnd.toISOString().slice(0, 10);
+        emaOptDatesRef.current = { startDate: optStartDate, endDate: optEndDate };
         emaOptimizePendingRef.current = true;
         setIsOptimizingEma(true);
         setEmaRecommendation(null);
-        fetchEmaOptData(tickerToGet, startDate, endDate);
-    }, [tickerToGet, startDate, endDate, fetchEmaOptData]);
+        fetchEmaOptData(tickerToGet, optStartDate, optEndDate);
+    }, [tickerToGet, fetchEmaOptData]);
 
     useEffect(() => {
         if (!emaOptimizePendingRef.current) return;
@@ -592,12 +599,14 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
             return;
         }
         emaOptimizePendingRef.current = false;
+        const optDates = emaOptDatesRef.current!;
         const baseParams = {
             ...EMA_DEFAULT_PARAMS,
             ticker: tickerToGet,
-            startDate,
-            endDate,
+            startDate: optDates.startDate,
+            endDate: optDates.endDate,
             timeStopBars: 90,
+            emaPeriod: EMA_DEFAULT_PARAMS.emaPeriod,
         };
         runEmaOptimizer(emaOptData, emaOptDividends, baseParams, 2, 225, 1, () => {})
             .then(results => {
@@ -605,7 +614,7 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
                     const bestParams = results[0].params;
                     setEmaPeriod(bestParams.emaPeriod);
 
-                    const displayRange = emaOptData.filter(b => b.date >= startDate);
+                    const displayRange = emaOptData.filter(b => b.date >= optDates.startDate);
                     if (displayRange.length > 0) {
                         const indicators = computeEmaIndicators(emaOptData, displayRange, bestParams);
                         const lastBar = displayRange[displayRange.length - 1];
