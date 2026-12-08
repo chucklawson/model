@@ -240,17 +240,21 @@ Two rows of checkboxes above the charts control which overlays are active:
 | **RSI Oscillator** | Opens the RSI pane below the price chart |
 | **Stochastic Oscillator** | Opens the Stochastic pane below the price chart |
 | **ADX / ATR** | Opens two panes: ADX (trend strength/direction) and ATR (volatility) |
+| **OBV** | Opens the On-Balance Volume pane below the price chart |
 | **Price to Earnings** | Opens the P/E bar chart pane |
-| **Purchase Indicators** | Blue dashed vertical lines marking your purchase dates |
 
-**Row 2 — High/Low Vertical Line Overlays**
+**Row 2 — Overlays & EMA Controls**
 
-| Checkbox | Description |
-|----------|-------------|
+| Control | Description |
+|---------|-------------|
 | **All-Time H/L** | Marks every date a new all-time high (green) or all-time low (red) was first set, from the beginning of available data for the ticker |
 | **Last 12 Months H/L** | Marks every date a new rolling 52-week high (purple) or rolling 52-week low (orange) was first set within the selected timeframe |
+| **Purchase Indicators** | Blue dashed vertical lines marking your purchase dates on the chart |
+| **EMA Period** | Numeric input (1–225) controlling the lookback period for the Exponential Moving Average line on the price chart. Resets to 10 each time you select a new ticker. |
+| **Auto-Fit button** | Runs the EMA Long Trend optimizer (EMA periods 2–225, 2-year window, time stop 90 bars) in the background for the currently selected ticker and sets the EMA Period to the best-performing value. |
+| **BUY / SELL / HOLD badge** | Appears after Auto-Fit completes. Green **BUY** when EMA slope ≥ 0.5, red **SELL** when slope ≤ −0.5, amber **HOLD** otherwise. BUY and SELL badges flash for the first 2 consecutive bars of the signal. Cleared when you select a different ticker or run a new Auto-Fit. |
 
-All vertical line overlays span every open chart pane simultaneously (price, RSI, Stochastic, ADX, ATR).
+All vertical line overlays span every open chart pane simultaneously (price, RSI, Stochastic, ADX, ATR, OBV).
 
 ---
 
@@ -443,6 +447,36 @@ The two indicators in this pane complement each other directly:
 
 ---
 
+### On-Balance Volume (OBV)
+
+OBV is a volume-based momentum indicator that runs a cumulative total of trading volume, adding volume on up days and subtracting it on down days:
+
+```
+If close > previous close:  OBV = OBV + today's volume
+If close < previous close:  OBV = OBV − today's volume
+If close = previous close:  OBV unchanged
+```
+
+The absolute OBV value has no meaning on its own — only the **direction and slope of the OBV line** matter.
+
+**Enable:** Check **OBV** in the first row of chart controls.
+
+#### How to Read OBV
+
+| OBV Pattern | Interpretation |
+|-------------|---------------|
+| OBV rising with price | Healthy uptrend — buying pressure is confirming the price move |
+| OBV flat while price rises | Weak rally — volume is not behind the move; potential for reversal |
+| OBV falling while price rises | Bearish divergence — sellers are quietly distributing; price may follow OBV lower |
+| OBV rising while price falls | Bullish divergence — buyers are accumulating during the dip; price may recover |
+| OBV falling with price | Healthy downtrend — selling pressure is confirming the decline |
+
+**Divergences are the primary OBV signal.** When OBV and price move in opposite directions for several bars, it warns that the trend lacks volume support and may reverse. These divergences often appear before the price actually turns.
+
+**Trend confirmation:** During a sustained uptrend, each price pullback should hold on declining volume (OBV dipping only slightly), while each rally leg should come on rising volume (OBV making new highs). If OBV fails to make new highs alongside price, the uptrend may be weakening.
+
+---
+
 ### All-Time High/Low Overlay
 
 Dashed vertical lines marking every date a new all-time record was established for the selected ticker, going back to the earliest data available from the data provider.
@@ -562,6 +596,8 @@ This tells you the real worth of the combined position at today's prices — not
 - In the ADX pane, follow the green (+DI) and red (−DI) lines for direction — green above red means upward pressure dominates; red above green means sellers are in control
 - Watch the orange ATR line to size your stops correctly — if ATR is elevated, a tighter stop will get triggered by normal daily noise; use at least 1.5–2× ATR below your entry
 - A long period of low, flat ATR (orange line near a floor) often precedes a breakout — when ATR starts rising again, a new directional move may be beginning; check ADX to confirm it is developing into a trend
+- Use **OBV** to validate price moves: a rising price with rising OBV confirms the uptrend; a rising price with flat or falling OBV (bearish divergence) warns that volume is not supporting the move
+- Use **Auto-Fit** on any ticker to instantly find the EMA period that maximized back-tested return over the past 2 years, then read the **BUY / SELL / HOLD** badge to see the current signal — a flashing badge means the signal just changed within the last 2 bars
 
 ### Portfolio Allocation
 

@@ -2,6 +2,7 @@
 // FILE: src/Components/TickerChipBar/TickerChipBar.tsx
 // ============================================
 
+import { useState } from 'react';
 import type { TickersToEvaluate } from '../../Lib/TickersToEvaluate/TickersToEvaluate';
 import { Loader2 } from 'lucide-react';
 
@@ -32,6 +33,8 @@ export default function TickerChipBar({
     ? tickerEntries.find(e => e.ticker === selectedEntry.ticker && e.positionType !== selectedEntry.positionType)
     : undefined;
 
+  const [tooltip, setTooltip] = useState<{ entry: TickersToEvaluate; x: number; y: number } | null>(null);
+
   const handleChipClick = (entry: TickersToEvaluate) => {
     if (!isLoading) {
       const totalCost = entry.unitsOnHand * Number(entry.costBasis);
@@ -52,12 +55,17 @@ export default function TickerChipBar({
           {tickerEntries.map((entry) => {
             const isSelected = entry.ticker === selectedTicker && entry.positionType === (selectedPositionType ?? 'long');
             const isShort = entry.positionType === 'short';
-            const costPerShare = Number(entry.costBasis);
-            const totalCost = entry.unitsOnHand * costPerShare;
 
             return (
-              <div key={`${entry.ticker}-${entry.positionType}`} className="group relative flex-shrink-0">
-                {/* Chip button */}
+              <div
+                key={`${entry.ticker}-${entry.positionType}`}
+                className="flex-shrink-0"
+                onMouseEnter={e => {
+                  const rect = e.currentTarget.getBoundingClientRect();
+                  setTooltip({ entry, x: rect.left + rect.width / 2, y: rect.bottom });
+                }}
+                onMouseLeave={() => setTooltip(null)}
+              >
                 <button
                   onClick={() => handleChipClick(entry)}
                   disabled={isLoading}
@@ -78,23 +86,6 @@ export default function TickerChipBar({
                 >
                   {entry.ticker}{isShort && <span className="ml-1 text-xs opacity-80">S</span>}
                 </button>
-
-                {/* Tooltip on hover */}
-                <div className="absolute z-50 hidden group-hover:block left-1/2 -translate-x-1/2 top-full mt-2">
-                  <div className="bg-slate-800 text-white text-xs rounded-lg p-2.5 shadow-xl whitespace-nowrap">
-                    <div className="font-bold text-blue-300 mb-1">
-                      {entry.ticker}
-                      {isShort && <span className="ml-1 text-red-300 font-bold"> SHORT</span>}
-                    </div>
-                    <div>{isShort ? 'Sale Price' : 'Cost'}: ${costPerShare.toFixed(2)}/share</div>
-                    <div>Quantity: {entry.unitsOnHand} shares</div>
-                    <div className="border-t border-slate-600 mt-1 pt-1">
-                      {isShort ? 'Proceeds' : 'Total'}: ${totalCost.toFixed(2)}
-                    </div>
-                    {/* Tooltip arrow */}
-                    <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-slate-800 rotate-45"></div>
-                  </div>
-                </div>
               </div>
             );
           })}
@@ -177,6 +168,33 @@ export default function TickerChipBar({
           Select a ticker to view details and chart
         </div>
       )}
+
+      {/* Fixed-position tooltip — renders outside overflow container so it is never clipped */}
+      {tooltip && (() => {
+        const e = tooltip.entry;
+        const isShortTip = e.positionType === 'short';
+        const cost = Number(e.costBasis);
+        const total = e.unitsOnHand * cost;
+        return (
+          <div
+            style={{ position: 'fixed', left: tooltip.x, top: tooltip.y + 8, transform: 'translateX(-50%)', zIndex: 9999 }}
+            className="pointer-events-none"
+          >
+            <div className="bg-slate-800 text-white text-xs rounded-lg p-2.5 shadow-xl whitespace-nowrap">
+              <div className="absolute -top-1 left-1/2 -translate-x-1/2 w-2 h-2 bg-slate-800 rotate-45" />
+              <div className="font-bold text-blue-300 mb-1">
+                {e.ticker}
+                {isShortTip && <span className="ml-1 text-red-300 font-bold"> SHORT</span>}
+              </div>
+              <div>{isShortTip ? 'Sale Price' : 'Cost'}: ${cost.toFixed(2)}/share</div>
+              <div>Quantity: {e.unitsOnHand} shares</div>
+              <div className="border-t border-slate-600 mt-1 pt-1">
+                {isShortTip ? 'Proceeds' : 'Total'}: ${total.toFixed(2)}
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }

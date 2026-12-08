@@ -20,6 +20,7 @@ interface TickerResult {
   ticker: string;
   status: 'pending' | 'running' | 'done' | 'error';
   recommendation: 'buy' | 'sell' | 'hold' | null;
+  recommendationFlash: boolean;
   bestPeriod: number | null;
   tradeCount: number;
   winRate: number;
@@ -121,6 +122,7 @@ export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
       ticker,
       status: 'pending',
       recommendation: null,
+      recommendationFlash: false,
       bestPeriod: null,
       tradeCount: 0,
       winRate: 0,
@@ -221,11 +223,25 @@ export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
           else recommendation = 'hold';
         }
 
+        let recommendationFlash = false;
+        if (recommendation === 'buy' || recommendation === 'sell') {
+          let count = 0;
+          for (let i = displayRange.length - 1; i >= 0; i--) {
+            const s = indicators.get(displayRange[i].date)?.emaSlope ?? null;
+            if (s === null) break;
+            const sig = s >= bestParams.buySlope ? 'buy' : s <= bestParams.sellSlope ? 'sell' : 'hold';
+            if (sig === recommendation) count++;
+            else break;
+          }
+          recommendationFlash = count <= 2;
+        }
+
         setResults(prev => prev.map(r =>
           r.ticker === ticker ? {
             ticker,
             status: 'done',
             recommendation,
+            recommendationFlash,
             bestPeriod: bestParams.emaPeriod,
             tradeCount: summary.tradeCount,
             winRate: summary.winRate,
@@ -346,8 +362,8 @@ export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
                           {r.status === 'running' && <span className="text-indigo-400 animate-pulse text-xs">running…</span>}
                           {r.status === 'pending' && <span className="text-slate-500 text-xs">pending</span>}
                           {r.status === 'error' && <span className="text-red-400 text-xs italic" title={r.errorMsg}>{errorLabel(r.errorMsg)}</span>}
-                          {r.status === 'done' && r.recommendation === 'buy' && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-green-600 text-white">BUY</span>}
-                          {r.status === 'done' && r.recommendation === 'sell' && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-red-600 text-white">SELL</span>}
+                          {r.status === 'done' && r.recommendation === 'buy' && <span className={`px-2 py-0.5 rounded-full text-xs font-bold bg-green-600 text-white${r.recommendationFlash ? ' animate-pulse' : ''}`}>BUY</span>}
+                          {r.status === 'done' && r.recommendation === 'sell' && <span className={`px-2 py-0.5 rounded-full text-xs font-bold bg-red-600 text-white${r.recommendationFlash ? ' animate-pulse' : ''}`}>SELL</span>}
                           {r.status === 'done' && r.recommendation === 'hold' && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-600 text-white">HOLD</span>}
                           {r.status === 'done' && r.recommendation === null && <span className="text-slate-500">—</span>}
                         </td>

@@ -6,7 +6,17 @@ The Simulators page lets you back-test a trading strategy on historical price da
 
 ## Navigating to Simulators
 
-Click the **Engines** tab in the top navigation bar. You will land on the simulator selection page, which shows two available strategy simulators as cards. Click **Launch** on any card to open the full-screen simulator overlay.
+Click the **Engines** tab in the top navigation bar. You will land on the simulator selection page, which shows five cards:
+
+| Card | Type | Description |
+|------|------|-------------|
+| **Short Mean Reversion** | Single-ticker simulator | Back-test the short-side Bollinger Band mean reversion strategy |
+| **Long Mean Reversion** | Single-ticker simulator | Back-test the long-side Bollinger Band mean reversion strategy |
+| **EMA Long Trend** | Single-ticker simulator | Back-test a trend-following strategy driven by EMA slope |
+| **Batch Short Optimizer** | Multi-ticker optimizer | Run the short reversion optimizer across all tickers in selected portfolios |
+| **Batch EMA Long Optimizer** | Multi-ticker optimizer | Run the EMA Long period optimizer across all tickers in selected portfolios |
+
+Click **Launch** on any card to open the full-screen simulator or optimizer overlay.
 
 ---
 
@@ -48,6 +58,186 @@ The Long simulator's inputs panel differs from the Short simulator in the follow
 | **Target** | `close ≥ middle BB` | `close ≤ middle BB` |
 | **Dividends** | Received as income (adds to P&L) | Charged as cost (deducted from P&L) |
 | **Borrow cost** | None | Accrues daily at annual rate / 252 |
+
+---
+
+## EMA Long Trend Simulator
+
+This simulator implements a trend-following long strategy based on the slope of an Exponential Moving Average. Rather than waiting for an oversold extreme and reverting to the mean, it enters when the EMA is rising with enough momentum and exits when that momentum fades.
+
+**Core idea:** The EMA slope — defined as `EMA[today] − EMA[yesterday]` in dollar-per-day terms — acts as the signal line. A positive slope above the buy threshold indicates an uptrend with meaningful momentum; a slope below the sell threshold indicates the trend is losing steam and the position should close.
+
+---
+
+### EMA Long Trend — Strategy Rules Summary
+
+| Rule | Detail |
+|------|--------|
+| **Entry signal** | EMA slope ≥ buySlope threshold |
+| **Entry execution** | Long at next bar's open + slippage |
+| **Exit signal** | EMA slope ≤ sellSlope threshold |
+| **Exit execution** | Sell at next bar's open − slippage |
+| **Stop loss** | `entry − stopAtrMult × ATR` (stop below entry) |
+| **Stop trigger** | bar's **low** ≤ stop (intra-bar) or bar opens below stop (gap) |
+| **Time stop** | `barsHeld ≥ timeStopBars` → queue exit at next open |
+| **End of test** | Open position closed at final bar's close |
+| **Dividends** | Received as income (adds to P&L) |
+
+---
+
+### EMA Long Trend — Inputs Panel
+
+#### Basic Parameters
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| **Ticker** | — | Stock ticker symbol (e.g. AAPL). Case-insensitive. |
+| **Start Date** | 2 years ago | First bar to include. The engine auto-fetches ~210 days of warm-up history before this date. |
+| **End Date** | Today | Last bar to simulate. |
+| **$ Risk Per Trade** | $600 | Maximum dollar loss if the stop is hit. Used to size the position: `shares = floor(riskPerTrade / stopDistance)`. |
+| **Slippage ($)** | $0.01 | Dollar amount added to entry fills and subtracted from exit fills per share. |
+| **Commission ($)** | $1.00 | Flat per-trade commission at both entry and exit ($2 per round trip). |
+
+#### EMA Signal Parameters
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| **Period** | 10 | Lookback period (bars) for the Exponential Moving Average. |
+| **Buy ≥** | 0.5 | Minimum EMA slope (EMA[i] − EMA[i−1]) to trigger a long entry. Units are dollars per day, so this threshold is relative to the stock's price level. |
+| **Sell ≤** | −0.5 | EMA slope at or below this value triggers an exit. |
+
+The relationship `Slope = EMA[i] − EMA[i−1]` is shown as a reminder beneath the fields. A slope of +0.5 on a $50 stock means the EMA is rising about 1% per day; on a $500 stock the same threshold implies only 0.1% per day — keep this in mind when evaluating results across differently priced tickers.
+
+#### Advanced Parameters
+
+Expand **Advanced settings** to access:
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| **ATR Period** | 14 | ATR lookback period. Used for stop placement and position sizing. |
+| **Stop ATR Mult** | 2.0 | Number of ATRs from entry to stop. `stopDistance = stopAtrMult × ATR`. |
+| **Time Stop (bars)** | 90 | Maximum bars to hold a position before a time-stop exit is queued. |
+
+#### Starting Position (Optional)
+
+Same as the Mean Reversion simulators: enter **Shares** and **@ Price** to start the simulation with an already-open long position. See [Starting Position](#starting-position-optional) for full details.
+
+---
+
+### EMA Long Trend — Period Optimizer
+
+Below the **Run Simulation** button, a **Period Sweep** section lets you find the optimal EMA period for the given ticker and date range.
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| **Low** | 2 | Lowest EMA period to test |
+| **High** | 225 | Highest EMA period to test |
+| **Step** | 1 | Increment between tested periods |
+
+Click **Optimize Period** to run a full sweep. All periods in the range are tested with the current parameter set; results are ranked by total net P&L and displayed in a table showing the top 10 periods. The best-performing period is automatically applied to the simulator and a new simulation runs immediately. You can click **Apply** on any other row to switch to that period.
+
+The optimizer uses the same date range, slope thresholds, stop multiplier, and time stop as the current simulation, changing only the EMA period on each pass.
+
+---
+
+### EMA Long Trend — BUY / SELL / HOLD Badge
+
+The summary statistics bar displays a signal badge based on the current bar's EMA slope:
+
+| Badge | Condition | Behavior |
+|-------|-----------|----------|
+| **BUY** (green) | slope ≥ buySlope | Flashes for the first 2 consecutive bars at this signal |
+| **SELL** (red) | slope ≤ sellSlope | Flashes for the first 2 consecutive bars at this signal |
+| **HOLD** (amber) | between thresholds | Never flashes |
+
+The badge updates live as you step through bars. A flashing badge indicates a recent signal transition — the EMA slope just crossed a threshold.
+
+---
+
+## Batch Short Optimizer
+
+Runs the short mean reversion optimizer across every ticker in one or more of your portfolios simultaneously, letting you identify which holdings currently have favorable short-side conditions.
+
+### How It Works
+
+1. **Select portfolios** — check one or more portfolios in the left panel. The optimizer collects every unique ticker across all selected portfolios. By default, **General**, **Reserve**, **Rollover**, and **Roth-Jpm** are pre-selected.
+2. **Configure parameters** — set the same parameters as the single-ticker Short simulator (risk per trade, slippage, commission, borrow rate, start/end date, indicator periods, and filter thresholds).
+3. **Click Run** — the optimizer processes each ticker sequentially. Progress is shown with a progress bar and "X / Y tickers complete" counter.
+
+### Results Table
+
+Each row shows one ticker with the following columns:
+
+| Column | Description |
+|--------|-------------|
+| **Ticker** | Ticker symbol |
+| **Signal** | BUY / SELL / HOLD badge (or status: *pending*, *running*, *error label*) |
+| **Trades** | Number of completed trades |
+| **Win Rate** | Percentage of winning trades |
+| **Avg P&L** | Average net P&L per trade |
+| **Total P&L** | Cumulative net P&L with percentage return |
+| **Max DD** | Maximum drawdown in dollars |
+| **Equity** | Final account equity (starting from $10,000) |
+| **Ticker Ret** | The ticker's raw buy-and-hold return over the period |
+
+### Portfolio Summary
+
+Once all tickers complete, the header shows:
+
+```
+Portfolio Net P&L: +$X,XXX (+XX.X%)
+```
+
+The percentage is calculated as `totalNetPnl / (completedTickers × $10,000) × 100`.
+
+### Error Labels
+
+If a ticker cannot be processed, the Signal column shows a plain-language label:
+
+| Label | Cause |
+|-------|-------|
+| **Insufficient data** | Not enough warm-up history to compute indicators |
+| **No price data** | The API returned no historical prices |
+| **No data in range** | Prices exist but none fall within the selected date range |
+| **Too little data** | Optimizer ran but produced no valid results |
+
+---
+
+## Batch EMA Long Optimizer
+
+Runs the EMA Long period optimizer (sweep 2–225, step 1) across every ticker in one or more of your portfolios, finding each ticker's best EMA period and reporting the current signal.
+
+### How It Works
+
+For each ticker, the optimizer:
+1. Fetches ~210 days of warm-up data before the start date
+2. Runs the full period sweep (2–225 step 1) with the configured parameters
+3. Selects the best-performing EMA period by total net P&L
+4. Runs a full simulation with that best period
+5. Computes the current BUY / SELL / HOLD signal from the final bar's EMA slope
+
+### Configuration
+
+Same portfolio selection and parameter controls as the Batch Short Optimizer. By default **General**, **Reserve**, **Rollover**, and **Roth-Jpm** are pre-selected. Start date defaults to 2 years before today; end date defaults to today — matching the Auto-Fit logic on the Portfolios page.
+
+### Results Table
+
+| Column | Description |
+|--------|-------------|
+| **Ticker** | Ticker symbol |
+| **Signal** | BUY / SELL / HOLD badge. BUY and SELL flash for the first 2 consecutive bars of that signal (same flash logic as EMA Long Trend Simulator). |
+| **Best EMA** | The EMA period that produced the highest net P&L |
+| **Trades** | Number of completed trades using the best period |
+| **Win Rate** | Percentage of winning trades |
+| **Avg P&L** | Average net P&L per trade |
+| **Total P&L** | Cumulative net P&L with percentage return |
+| **Max DD** | Maximum drawdown in dollars |
+| **Equity** | Final account equity (starting from $10,000) |
+| **Ticker Ret** | The ticker's raw buy-and-hold return over the period |
+
+### Portfolio Summary
+
+Same as Batch Short: the header shows total Portfolio Net P&L and % return once all tickers complete.
 
 ---
 

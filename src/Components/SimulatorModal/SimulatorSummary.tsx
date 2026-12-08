@@ -41,6 +41,19 @@ export default function SimulatorSummary({ result, currentIndex, buySlope, sellS
     }
   }
 
+  let emaBadgeFlash = false;
+  if ((emaBadge === 'buy' || emaBadge === 'sell') && buySlope !== undefined && sellSlope !== undefined) {
+    let count = 0;
+    for (let i = currentIndex; i >= 0; i--) {
+      const s = result.indicators.get(result.bars[i].date)?.emaSlope ?? null;
+      if (s === null) break;
+      const sig = s >= buySlope ? 'buy' : s <= sellSlope ? 'sell' : 'hold';
+      if (sig === emaBadge) count++;
+      else break;
+    }
+    emaBadgeFlash = count <= 2;
+  }
+
   return (
     <div className="bg-slate-800 rounded-lg px-4 py-2 flex gap-6 flex-wrap justify-center items-center">
       <Stat label="Trades" value={String(summary.tradeCount)} />
@@ -62,8 +75,8 @@ export default function SimulatorSummary({ result, currentIndex, buySlope, sellS
       <Stat label="Ticker Return"
         value={`${tickerReturn >= 0 ? '+' : ''}${tickerReturn.toFixed(1)}%`}
         color={tickerReturn >= 0 ? 'text-green-400' : 'text-red-400'} />
-      {emaBadge === 'buy' && <span className="px-3 py-1 rounded-full text-sm font-bold bg-green-600 text-white">BUY</span>}
-      {emaBadge === 'sell' && <span className="px-3 py-1 rounded-full text-sm font-bold bg-red-600 text-white">SELL</span>}
+      {emaBadge === 'buy' && <span className={`px-3 py-1 rounded-full text-sm font-bold bg-green-600 text-white${emaBadgeFlash ? ' animate-pulse' : ''}`}>BUY</span>}
+      {emaBadge === 'sell' && <span className={`px-3 py-1 rounded-full text-sm font-bold bg-red-600 text-white${emaBadgeFlash ? ' animate-pulse' : ''}`}>SELL</span>}
       {emaBadge === 'hold' && <span className="px-3 py-1 rounded-full text-sm font-bold bg-amber-600 text-white">HOLD</span>}
     </div>
   );

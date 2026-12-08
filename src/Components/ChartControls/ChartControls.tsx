@@ -24,6 +24,7 @@ interface ChartControlsProps {
   onOptimizeEma: () => void;
   isOptimizingEma: boolean;
   emaRecommendation: 'buy' | 'sell' | 'hold' | null;
+  emaRecommendationFlash?: boolean;
 }
 
 const ChartControls = (props: ChartControlsProps) => {
@@ -136,10 +137,10 @@ const ChartControls = (props: ChartControlsProps) => {
         </button>
 
         {props.emaRecommendation === 'buy' && (
-          <span className='ml-2 px-2 py-0.5 text-xs font-bold rounded-full bg-green-500 text-white'>BUY</span>
+          <span className={`ml-2 px-2 py-0.5 text-xs font-bold rounded-full bg-green-500 text-white${props.emaRecommendationFlash ? ' animate-pulse' : ''}`}>BUY</span>
         )}
         {props.emaRecommendation === 'sell' && (
-          <span className='ml-2 px-2 py-0.5 text-xs font-bold rounded-full bg-red-500 text-white'>SELL</span>
+          <span className={`ml-2 px-2 py-0.5 text-xs font-bold rounded-full bg-red-500 text-white${props.emaRecommendationFlash ? ' animate-pulse' : ''}`}>SELL</span>
         )}
         {props.emaRecommendation === 'hold' && (
           <span className='ml-2 px-2 py-0.5 text-xs font-bold rounded-full bg-amber-500 text-white'>HOLD</span>

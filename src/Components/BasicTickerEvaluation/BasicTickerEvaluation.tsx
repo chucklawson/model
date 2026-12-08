@@ -326,6 +326,7 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
             setUpdateTickerValue(true);
             setEmaPeriod(EMA_DEFAULT_PARAMS.emaPeriod);
             setEmaRecommendation(null);
+            setEmaRecommendationFlash(false);
 
             props.onSetHeader( props.baseHeader + " - " + tickerValue.trim());
             //console.log("tickerValue: " + tickerValue + ", startDate: " + startDate + ", endDate: " + endDate);
@@ -435,6 +436,7 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
             setDataFetched(false);
             setEmaPeriod(EMA_DEFAULT_PARAMS.emaPeriod);
             setEmaRecommendation(null);
+            setEmaRecommendationFlash(false);
             //console.log("selectTickerButtonHandler tickerIn: " + tickerIn);
         }, 300);
         // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -572,6 +574,7 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
 
     const [isOptimizingEma, setIsOptimizingEma] = React.useState(false);
     const [emaRecommendation, setEmaRecommendation] = React.useState<'buy' | 'sell' | 'hold' | null>(null);
+    const [emaRecommendationFlash, setEmaRecommendationFlash] = React.useState(false);
     const emaOptimizePendingRef = useRef(false);
     const emaOptDatesRef = useRef<{ startDate: string; endDate: string } | null>(null);
     const { adjustedData: emaOptData, dividends: emaOptDividends, loading: emaOptLoading, fetch: fetchEmaOptData } = useSimulatorData();
@@ -619,11 +622,26 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
                         const indicators = computeEmaIndicators(emaOptData, displayRange, bestParams);
                         const lastBar = displayRange[displayRange.length - 1];
                         const slope = indicators.get(lastBar.date)?.emaSlope ?? null;
+                        let rec: 'buy' | 'sell' | 'hold' | null = null;
                         if (slope !== null) {
-                            if (slope >= bestParams.buySlope) setEmaRecommendation('buy');
-                            else if (slope <= bestParams.sellSlope) setEmaRecommendation('sell');
-                            else setEmaRecommendation('hold');
+                            if (slope >= bestParams.buySlope) rec = 'buy';
+                            else if (slope <= bestParams.sellSlope) rec = 'sell';
+                            else rec = 'hold';
                         }
+                        setEmaRecommendation(rec);
+                        let flash = false;
+                        if (rec === 'buy' || rec === 'sell') {
+                            let count = 0;
+                            for (let i = displayRange.length - 1; i >= 0; i--) {
+                                const s = indicators.get(displayRange[i].date)?.emaSlope ?? null;
+                                if (s === null) break;
+                                const sig = s >= bestParams.buySlope ? 'buy' : s <= bestParams.sellSlope ? 'sell' : 'hold';
+                                if (sig === rec) count++;
+                                else break;
+                            }
+                            flash = count <= 2;
+                        }
+                        setEmaRecommendationFlash(flash);
                     }
                 }
             })
@@ -794,6 +812,7 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
             onOptimizeEma={handleOptimizeEma}
             isOptimizingEma={isOptimizingEma}
             emaRecommendation={emaRecommendation}
+            emaRecommendationFlash={emaRecommendationFlash}
         />
 
         <div className='text-1xl text-gray-600 font-bold underline justify-start mt-3'>
