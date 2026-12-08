@@ -19,6 +19,7 @@ interface DividendRecord { date: string; dividend: number; }
 interface TickerResult {
   ticker: string;
   status: 'pending' | 'running' | 'done' | 'error';
+  recommendation: 'buy' | 'sell' | 'hold' | null;
   bestPeriod: number | null;
   tradeCount: number;
   winRate: number;
@@ -119,6 +120,7 @@ export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
     setResults(tickers.map(ticker => ({
       ticker,
       status: 'pending',
+      recommendation: null,
       bestPeriod: null,
       tradeCount: 0,
       winRate: 0,
@@ -210,10 +212,20 @@ export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
           ? (displayRange[displayRange.length - 1].close - displayRange[0].open) / displayRange[0].open * 100
           : null;
 
+        const lastBar = displayRange[displayRange.length - 1];
+        const lastSlope = indicators.get(lastBar.date)?.emaSlope ?? null;
+        let recommendation: TickerResult['recommendation'] = null;
+        if (lastSlope !== null) {
+          if (lastSlope >= bestParams.buySlope) recommendation = 'buy';
+          else if (lastSlope <= bestParams.sellSlope) recommendation = 'sell';
+          else recommendation = 'hold';
+        }
+
         setResults(prev => prev.map(r =>
           r.ticker === ticker ? {
             ticker,
             status: 'done',
+            recommendation,
             bestPeriod: bestParams.emaPeriod,
             tradeCount: summary.tradeCount,
             winRate: summary.winRate,
@@ -302,6 +314,7 @@ export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
                   <thead>
                     <tr className="text-slate-400 border-b border-slate-700 bg-slate-800/80">
                       <th className="px-3 py-2 font-semibold">Ticker</th>
+                      <th className="px-3 py-2 font-semibold">Signal</th>
                       <th className="px-3 py-2 font-semibold text-right">Best EMA</th>
                       <th className="px-3 py-2 font-semibold text-right">Trades</th>
                       <th className="px-3 py-2 font-semibold text-right">Win Rate</th>
@@ -319,11 +332,17 @@ export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
                         className={`border-b border-slate-700/50 ${i % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/60'}`}
                       >
                         <td className="px-3 py-2 font-mono font-bold text-white">{r.ticker}</td>
+                        <td className="px-3 py-2">
+                          {r.status === 'running' && <span className="text-indigo-400 animate-pulse text-xs">running…</span>}
+                          {r.status === 'pending' && <span className="text-slate-500 text-xs">pending</span>}
+                          {r.status === 'error' && <span className="text-red-400 text-xs" title={r.errorMsg}>error</span>}
+                          {r.status === 'done' && r.recommendation === 'buy' && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-green-600 text-white">BUY</span>}
+                          {r.status === 'done' && r.recommendation === 'sell' && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-red-600 text-white">SELL</span>}
+                          {r.status === 'done' && r.recommendation === 'hold' && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-amber-600 text-white">HOLD</span>}
+                          {r.status === 'done' && r.recommendation === null && <span className="text-slate-500">—</span>}
+                        </td>
                         <td className="px-3 py-2 text-right font-mono text-indigo-300">
-                          {r.status === 'running' && <span className="text-indigo-400 animate-pulse">running…</span>}
-                          {r.status === 'pending' && <span className="text-slate-500">pending</span>}
-                          {r.status === 'error' && <span className="text-red-400 truncate max-w-20" title={r.errorMsg}>error</span>}
-                          {r.status === 'done' && <span className="font-bold">{r.bestPeriod}</span>}
+                          {r.status === 'done' ? <span className="font-bold">{r.bestPeriod}</span> : '—'}
                         </td>
                         <td className="px-3 py-2 text-right text-slate-300">
                           {r.status === 'done' ? r.tradeCount : '—'}

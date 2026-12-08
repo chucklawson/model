@@ -5,6 +5,8 @@ import { computeSummary } from '../../Lib/Simulators/SimulatorMetrics';
 interface Props {
   result: SimResult;
   currentIndex: number;
+  buySlope?: number;
+  sellSlope?: number;
 }
 
 function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
@@ -16,7 +18,7 @@ function Stat({ label, value, color }: { label: string; value: string; color?: s
   );
 }
 
-export default function SimulatorSummary({ result, currentIndex }: Props) {
+export default function SimulatorSummary({ result, currentIndex, buySlope, sellSlope }: Props) {
   const visibleTrades = result.trades.filter(t => t.exitIndex <= currentIndex);
   const visibleEquity = result.equityCurve.slice(0, currentIndex + 1);
   const summary: SimSummary = computeSummary(visibleTrades, visibleEquity, result.startingEquity);
@@ -28,8 +30,19 @@ export default function SimulatorSummary({ result, currentIndex }: Props) {
   const currentClose = result.bars[currentIndex]?.close ?? startClose;
   const tickerReturn = startClose > 0 ? (currentClose - startClose) / startClose * 100 : 0;
 
+  let emaBadge: 'buy' | 'sell' | 'hold' | null = null;
+  if (buySlope !== undefined && sellSlope !== undefined) {
+    const currentBar = result.bars[currentIndex];
+    const slope = currentBar ? (result.indicators.get(currentBar.date)?.emaSlope ?? null) : null;
+    if (slope !== null) {
+      if (slope >= buySlope) emaBadge = 'buy';
+      else if (slope <= sellSlope) emaBadge = 'sell';
+      else emaBadge = 'hold';
+    }
+  }
+
   return (
-    <div className="bg-slate-800 rounded-lg px-4 py-2 flex gap-6 flex-wrap justify-center">
+    <div className="bg-slate-800 rounded-lg px-4 py-2 flex gap-6 flex-wrap justify-center items-center">
       <Stat label="Trades" value={String(summary.tradeCount)} />
       <Stat label="Win Rate" value={summary.tradeCount > 0 ? `${(summary.winRate * 100).toFixed(1)}%` : '—'} />
       <Stat label="Avg P&L"
@@ -49,6 +62,9 @@ export default function SimulatorSummary({ result, currentIndex }: Props) {
       <Stat label="Ticker Return"
         value={`${tickerReturn >= 0 ? '+' : ''}${tickerReturn.toFixed(1)}%`}
         color={tickerReturn >= 0 ? 'text-green-400' : 'text-red-400'} />
+      {emaBadge === 'buy' && <span className="px-3 py-1 rounded-full text-sm font-bold bg-green-600 text-white">BUY</span>}
+      {emaBadge === 'sell' && <span className="px-3 py-1 rounded-full text-sm font-bold bg-red-600 text-white">SELL</span>}
+      {emaBadge === 'hold' && <span className="px-3 py-1 rounded-full text-sm font-bold bg-amber-600 text-white">HOLD</span>}
     </div>
   );
 }
