@@ -59,5 +59,9 @@ export async function runEmaOptimizer(
   });
 
   const all = (await Promise.all(promises)).flat();
-  return all.sort((a, b) => b.totalNetPnl - a.totalNetPnl);
+  return all.sort((a, b) => {
+    const pnlDiff = b.totalNetPnl - a.totalNetPnl;
+    if (pnlDiff !== 0) return pnlDiff;
+    return a.params.emaPeriod - b.params.emaPeriod; // prefer lower period on equal P&L
+  });
 }

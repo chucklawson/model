@@ -52,9 +52,9 @@ export async function runDeepRegression(
       continue;
     }
 
-    // Extend backwards by periodHigh bars so the EMA is fully warmed up
-    // before the trading window starts. Use whatever history is available.
-    const warmupStart = Math.max(0, windowStart - periodHigh);
+    // Extend backwards by 3× periodHigh bars so the EMA is fully warmed up
+    // before the trading window starts (3× reduces residual to < 0.1%).
+    const warmupStart = Math.max(0, windowStart - periodHigh * 3);
     const warmupAndDisplay = allBars.slice(warmupStart, dayIdx + 1);
 
     // startDate = tradingWindow[0].date so the optimizer only counts trades
