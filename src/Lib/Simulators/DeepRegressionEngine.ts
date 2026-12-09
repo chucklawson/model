@@ -37,24 +37,31 @@ export async function runDeepRegression(
     const dayBar = targetBars[i];
     const dayIdx = startIdx + i;
 
-    // Fixed rolling window of N bars ending at this day
+    // Fixed rolling window of N bars ending at this day (the trading window)
     const windowStart = dayIdx - N + 1;
     if (windowStart < 0) {
       dailyOptimal.push({ date: dayBar.date, period: periodLow, ema: null, emaSlope: null, runPnl: null, runPct: null, tradeCount: null, longGainAmt: null, longGainPct: null });
       onProgress(i + 1, N);
       continue;
     }
-    const window = allBars.slice(windowStart, dayIdx + 1);
+    const tradingWindow = allBars.slice(windowStart, dayIdx + 1); // exactly N bars
 
-    if (window.length < periodLow + 2) {
+    if (tradingWindow.length < periodLow + 2) {
       dailyOptimal.push({ date: dayBar.date, period: periodLow, ema: null, emaSlope: null, runPnl: null, runPct: null, tradeCount: null, longGainAmt: null, longGainPct: null });
       onProgress(i + 1, N);
       continue;
     }
 
+    // Extend backwards by periodHigh bars so the EMA is fully warmed up
+    // before the trading window starts. Use whatever history is available.
+    const warmupStart = Math.max(0, windowStart - periodHigh);
+    const warmupAndDisplay = allBars.slice(warmupStart, dayIdx + 1);
+
+    // startDate = tradingWindow[0].date so the optimizer only counts trades
+    // inside the N-bar rolling window, not in the warmup prefix.
     const dayParams = {
       ticker: params.ticker,
-      startDate: window[0].date,
+      startDate: tradingWindow[0].date,
       endDate: dayBar.date,
       riskPerTrade: params.riskPerTrade,
       slippage: params.slippage,
@@ -72,7 +79,7 @@ export async function runDeepRegression(
     let bestPeriod = periodLow;
     try {
       const results = await runEmaOptimizer(
-        window,
+        warmupAndDisplay,
         dividends,
         dayParams,
         periodLow,
@@ -85,11 +92,12 @@ export async function runDeepRegression(
       // fall through with periodLow
     }
 
-    // Extract EMA value and slope for this specific day using the best period
+    // Extract EMA value and slope for this day using warmup history so it matches
+    // what the optimizer used (no cold-start bias).
     let emaValue: number | null = null;
     let emaSlope: number | null = null;
     try {
-      const emaCalc = new ExponentialMovingAverage(window, bestPeriod);
+      const emaCalc = new ExponentialMovingAverage(warmupAndDisplay, bestPeriod);
       const emaPoints = emaCalc.generateTheUnrestrictedAverages();
       if (emaPoints && emaPoints.length >= 2) {
         const last = emaPoints[emaPoints.length - 1];
@@ -105,14 +113,15 @@ export async function runDeepRegression(
       // leave null
     }
 
-    // Run mini-simulation for bestPeriod to capture run P&L and % return
+    // Run mini-simulation for bestPeriod to capture run P&L and % return.
+    // Use warmupAndDisplay for EMA warmup, tradingWindow as the display/trade range.
     let runPnl: number | null = null;
     let runPct: number | null = null;
     let dayTradeCount: number | null = null;
     try {
       const bestParams = { ...dayParams, emaPeriod: bestPeriod };
-      const bestIndicators = computeEmaIndicators(window, window, bestParams);
-      const windowAdjBars = window.map(b => ({
+      const bestIndicators = computeEmaIndicators(warmupAndDisplay, tradingWindow, bestParams);
+      const windowAdjBars = tradingWindow.map(b => ({
         date: b.date, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume,
       }));
       const miniResult = runEmaLongSimulation(windowAdjBars, bestIndicators, dividends, bestParams);
@@ -123,9 +132,9 @@ export async function runDeepRegression(
       // leave null
     }
 
-    // Buy-and-hold for the N-bar window (entry at window[0].close, exit at window[N-1].close)
-    const entryClose = window[0].close;
-    const exitClose = window[window.length - 1].close;
+    // Buy-and-hold for the N-bar rolling window
+    const entryClose = tradingWindow[0].close;
+    const exitClose = tradingWindow[tradingWindow.length - 1].close;
     const longGainAmt = exitClose - entryClose;
     const longGainPct = entryClose > 0 ? (longGainAmt / entryClose) * 100 : null;
 
