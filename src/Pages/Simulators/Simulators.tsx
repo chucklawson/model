@@ -5,6 +5,7 @@ import LongMeanReversionModal from '../../Components/SimulatorModal/LongMeanReve
 import EmaLongSimulatorModal from '../../Components/SimulatorModal/EmaLongSimulatorModal';
 import BatchShortOptimizerModal from '../../Components/SimulatorModal/BatchShortOptimizerModal';
 import BatchEmaLongOptimizerModal from '../../Components/SimulatorModal/BatchEmaLongOptimizerModal';
+import DeepRegressionModal from '../../Components/SimulatorModal/DeepRegressionModal';
 
 function Simulators() {
   const [showShortMeanReversion, setShowShortMeanReversion] = useState(false);
@@ -12,6 +13,7 @@ function Simulators() {
   const [showEmaLong, setShowEmaLong] = useState(false);
   const [showBatchShort, setShowBatchShort] = useState(false);
   const [showBatchEmaLong, setShowBatchEmaLong] = useState(false);
+  const [showDeepRegression, setShowDeepRegression] = useState(false);
 
   useEffect(() => {
     document.title = 'Simulators';
@@ -201,6 +203,40 @@ function Simulators() {
           </button>
         </div>
 
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-purple-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-purple-100 p-3 rounded-lg">
+              <Activity className="text-purple-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">Deep Regression</h3>
+              <span className="text-xs text-purple-600 font-semibold">STRATEGY TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Walk-forward EMA optimization: finds the historically optimal EMA period
+            for each trading day, then simulates returns using those day-specific settings.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• No look-ahead bias — each day uses only past data</li>
+            <li>• Mirrors real daily usage of the EMA optimizer</li>
+            <li>• Day-by-day optimal period chart</li>
+            <li>• Play / pause / step playback with speed control</li>
+          </ul>
+
+          <button
+            onClick={() => setShowDeepRegression(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-purple-600 to-rose-600 text-white
+                       rounded-lg font-bold hover:from-purple-700 hover:to-rose-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Simulator
+          </button>
+        </div>
+
       </div>
 
       {showShortMeanReversion && (
@@ -217,6 +253,9 @@ function Simulators() {
       )}
       {showBatchEmaLong && (
         <BatchEmaLongOptimizerModal onClose={() => setShowBatchEmaLong(false)} />
+      )}
+      {showDeepRegression && (
+        <DeepRegressionModal onClose={() => setShowDeepRegression(false)} />
       )}
     </div>
   );

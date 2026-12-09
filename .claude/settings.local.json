@@ -126,7 +126,8 @@
       "Bash(Format-Table)",
       "Bash(Get-ChildItem -Path D:\\\\awsGitRepos\\\\model -Directory)",
       "Bash(echo \"Exit: $?\")",
-      "Bash(Get-ChildItem *)"
+      "Bash(Get-ChildItem *)",
+      "Bash(cd *)"
     ],
     "deny": [],
     "ask": []

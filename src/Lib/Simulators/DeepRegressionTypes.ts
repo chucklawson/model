@@ -1,0 +1,47 @@
+import type { SimResult } from './SimulatorTypes';
+
+export interface DeepRegressionParams {
+  ticker: string;
+  startDate: string;
+  endDate: string;
+  riskPerTrade: number;
+  slippage: number;
+  commission: number;
+  buySlope: number;
+  sellSlope: number;
+  atrPeriod: number;
+  stopAtrMult: number;
+  timeStopBars: number;
+  initialShares: number;
+  initialPrice: number;
+  periodLow: number;
+  periodHigh: number;
+  periodStep: number;
+}
+
+export const DEEP_REGRESSION_DEFAULT_PARAMS: Omit<DeepRegressionParams, 'ticker' | 'startDate' | 'endDate'> = {
+  riskPerTrade: 600,
+  slippage: 0.01,
+  commission: 1,
+  buySlope: 0.1,
+  sellSlope: -0.1,
+  atrPeriod: 14,
+  stopAtrMult: 2,
+  timeStopBars: 90,
+  initialShares: 0,
+  initialPrice: 0,
+  periodLow: 2,
+  periodHigh: 100,
+  periodStep: 2,
+};
+
+export interface DeepRegressionDayResult {
+  date: string;
+  period: number;
+  ema: number | null;
+  emaSlope: number | null;
+}
+
+export interface DeepRegressionResult extends SimResult {
+  dailyOptimal: DeepRegressionDayResult[];
+}
