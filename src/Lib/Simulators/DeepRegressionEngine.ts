@@ -23,13 +23,11 @@ export async function runDeepRegression(
   const startIdx = allBars.findIndex(b => b.date >= startDate);
   if (startIdx < 0) throw new Error('Target start date not found in loaded data.');
 
-  // Fixed window start: 2*N bars before target[0]
-  const windowStartIdx = Math.max(0, startIdx - 2 * N);
-  const availableWarmup = startIdx - windowStartIdx;
-  if (availableWarmup < N) {
+  // Need N-1 bars before target start to form the first rolling window
+  if (startIdx < N - 1) {
     throw new Error(
-      `Not enough history for Deep Regression. Need ${2 * N} bars before ${startDate}, ` +
-      `but only ${availableWarmup} are available. Try fetching more data or reducing the target period.`,
+      `Not enough history for Deep Regression. Need ${N - 1} bars before ${startDate}, ` +
+      `but only ${startIdx} are available. Try fetching more data or reducing the target period.`,
     );
   }
 
@@ -39,11 +37,17 @@ export async function runDeepRegression(
     const dayBar = targetBars[i];
     const dayIdx = startIdx + i;
 
-    // Window grows by 1 each day: from 2*N bars to (3*N - 1) bars
-    const window = allBars.slice(windowStartIdx, dayIdx + 1);
+    // Fixed rolling window of N bars ending at this day
+    const windowStart = dayIdx - N + 1;
+    if (windowStart < 0) {
+      dailyOptimal.push({ date: dayBar.date, period: periodLow, ema: null, emaSlope: null, runPnl: null, runPct: null, tradeCount: null, longGainAmt: null, longGainPct: null });
+      onProgress(i + 1, N);
+      continue;
+    }
+    const window = allBars.slice(windowStart, dayIdx + 1);
 
     if (window.length < periodLow + 2) {
-      dailyOptimal.push({ date: dayBar.date, period: periodLow, ema: null, emaSlope: null });
+      dailyOptimal.push({ date: dayBar.date, period: periodLow, ema: null, emaSlope: null, runPnl: null, runPct: null, tradeCount: null, longGainAmt: null, longGainPct: null });
       onProgress(i + 1, N);
       continue;
     }
@@ -101,7 +105,41 @@ export async function runDeepRegression(
       // leave null
     }
 
-    dailyOptimal.push({ date: dayBar.date, period: bestPeriod, ema: emaValue, emaSlope });
+    // Run mini-simulation for bestPeriod to capture run P&L and % return
+    let runPnl: number | null = null;
+    let runPct: number | null = null;
+    let dayTradeCount: number | null = null;
+    try {
+      const bestParams = { ...dayParams, emaPeriod: bestPeriod };
+      const bestIndicators = computeEmaIndicators(window, window, bestParams);
+      const windowAdjBars = window.map(b => ({
+        date: b.date, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume,
+      }));
+      const miniResult = runEmaLongSimulation(windowAdjBars, bestIndicators, dividends, bestParams);
+      runPnl = miniResult.trades.reduce((s, t) => s + t.netPnl, 0);
+      runPct = miniResult.startingEquity > 0 ? runPnl / miniResult.startingEquity * 100 : null;
+      dayTradeCount = miniResult.trades.length;
+    } catch {
+      // leave null
+    }
+
+    // Buy-and-hold for the N-bar window (entry at window[0].close, exit at window[N-1].close)
+    const entryClose = window[0].close;
+    const exitClose = window[window.length - 1].close;
+    const longGainAmt = exitClose - entryClose;
+    const longGainPct = entryClose > 0 ? (longGainAmt / entryClose) * 100 : null;
+
+    dailyOptimal.push({
+      date: dayBar.date,
+      period: bestPeriod,
+      ema: emaValue,
+      emaSlope,
+      runPnl,
+      runPct,
+      tradeCount: dayTradeCount,
+      longGainAmt,
+      longGainPct,
+    });
     onProgress(i + 1, N);
   }
 

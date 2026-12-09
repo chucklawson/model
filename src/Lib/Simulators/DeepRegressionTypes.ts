@@ -40,6 +40,11 @@ export interface DeepRegressionDayResult {
   period: number;
   ema: number | null;
   emaSlope: number | null;
+  runPnl: number | null;
+  runPct: number | null;
+  tradeCount: number | null;
+  longGainAmt: number | null;
+  longGainPct: number | null;
 }
 
 export interface DeepRegressionResult extends SimResult {

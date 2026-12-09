@@ -134,12 +134,11 @@ export default function DeepRegressionModal({ onClose }: Props) {
     deepRegAfterFetchRef.current = true;
     runStartRef.current = performance.now();
 
-    // Need 2*N trading days of history before startDate.
-    // N ≈ targetCalDays * 5/7, so 2*N ≈ 1.43 * targetCalDays calendar days.
-    // Add periodHigh*2 for EMA warmup inside the optimizer, plus 100 day buffer.
+    // Need N-1 trading days of history before startDate (for first rolling window).
+    // N ≈ targetCalDays * 5/7, so convert back to calendar days with a buffer.
     // useSimulatorData will add another 210 days on top of this.
     const targetCalDays = daysBetween(params.startDate, params.endDate);
-    const extraDays = Math.ceil(1.5 * targetCalDays + params.periodHigh * 2 + 100);
+    const extraDays = Math.ceil(targetCalDays + 100);
     const deepFetchStart = subtractCalendarDays(params.startDate, extraDays);
 
     fetch(params.ticker, deepFetchStart, params.endDate);
