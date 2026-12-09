@@ -26,6 +26,23 @@ async function runWithConcurrency<T>(
   return results;
 }
 
+// Returns the EMA period that appeared most often across all rolling windows.
+function findModalPeriod(dailyOptimal: DeepRegressionDayResult[], fallback: number): { period: number; count: number } {
+  const freq = new Map<number, number>();
+  for (const day of dailyOptimal) {
+    freq.set(day.period, (freq.get(day.period) ?? 0) + 1);
+  }
+  let bestPeriod = fallback;
+  let bestCount = 0;
+  for (const [period, count] of freq) {
+    if (count > bestCount || (count === bestCount && period < bestPeriod)) {
+      bestCount = count;
+      bestPeriod = period;
+    }
+  }
+  return { period: bestPeriod, count: bestCount };
+}
+
 // Cap concurrent day-optimizations so total live workers ≈ 2× hardwareConcurrency.
 // Each runEmaOptimizer call spawns up to hardwareConcurrency workers internally,
 // so concurrency = floor(hc / 2) keeps total workers around 2×hc.
@@ -172,15 +189,21 @@ export async function runDeepRegression(
   const tasks = Array.from({ length: N }, (_, i) => () => processDay(i));
   const dailyOptimal = await runWithConcurrency(tasks, dayConcurrency());
 
-  // Build base indicators (ATR, BB, etc.) for the target period.
-  const baseIndicatorParams = {
+  // Find the EMA period that won the most rolling windows — this is what we
+  // actually trade with. Using it consistently avoids the whipsaw that comes
+  // from switching periods day-by-day.
+  const { period: modalPeriod, count: modalPeriodCount } = findModalPeriod(dailyOptimal, periodLow);
+
+  // Build indicators using the modal period so the final simulation uses a
+  // single consistent EMA — same approach as the standalone optimizer.
+  const finalSimParams = {
     ticker: params.ticker,
     startDate: params.startDate,
     endDate: params.endDate,
     riskPerTrade: params.riskPerTrade,
     slippage: params.slippage,
     commission: params.commission,
-    emaPeriod: 1,
+    emaPeriod: modalPeriod,
     buySlope: params.buySlope,
     sellSlope: params.sellSlope,
     atrPeriod: params.atrPeriod,
@@ -189,16 +212,7 @@ export async function runDeepRegression(
     initialShares: params.initialShares,
     initialPrice: params.initialPrice,
   };
-  const indicators = computeEmaIndicators(allBars, targetBars, baseIndicatorParams);
-
-  // Override ema and emaSlope with per-day optimal values.
-  for (const day of dailyOptimal) {
-    const ind = indicators.get(day.date);
-    if (ind) {
-      ind.ema = day.ema;
-      ind.emaSlope = day.emaSlope;
-    }
-  }
+  const indicators = computeEmaIndicators(allBars, targetBars, finalSimParams);
 
   const adjBars: AdjBar[] = targetBars.map(b => ({
     date: b.date,
@@ -209,8 +223,7 @@ export async function runDeepRegression(
     volume: b.volume,
   }));
 
-  const finalSimParams = { ...baseIndicatorParams, emaPeriod: periodLow };
   const simResult = runEmaLongSimulation(adjBars, indicators, dividends, finalSimParams);
 
-  return { ...simResult, dailyOptimal };
+  return { ...simResult, dailyOptimal, modalPeriod, modalPeriodCount };
 }

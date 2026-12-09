@@ -49,4 +49,6 @@ export interface DeepRegressionDayResult {
 
 export interface DeepRegressionResult extends SimResult {
   dailyOptimal: DeepRegressionDayResult[];
+  modalPeriod: number;
+  modalPeriodCount: number;
 }

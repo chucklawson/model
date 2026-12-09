@@ -213,6 +213,14 @@ export default function DeepRegressionModal({ onClose }: Props) {
 
             {result && (
               <>
+                <div className="bg-slate-800 rounded-lg px-4 py-2.5 flex items-center gap-3 flex-shrink-0">
+                  <span className="text-xs text-slate-400 uppercase tracking-wide">Selected by Deep Regression</span>
+                  <span className="text-purple-300 font-bold text-lg">EMA Period {result.modalPeriod}</span>
+                  <span className="text-slate-500 text-xs">
+                    ({result.modalPeriodCount} of {result.dailyOptimal.length} windows)
+                  </span>
+                </div>
+
                 <SimulatorStateDisplay log={result.log} currentIndex={currentIndex} />
 
                 <SimulatorSummary
