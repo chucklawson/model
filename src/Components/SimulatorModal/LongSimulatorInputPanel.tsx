@@ -139,11 +139,11 @@ export default function LongSimulatorInputPanel({ onRun, onMaximizeProfit, loadi
       </div>
 
       <div className="grid grid-cols-2 gap-2">
-        <div>
+        <div className="min-w-0">
           <label className={labelCls}>Start Date</label>
           <input type="date" className={inputCls} value={startDate} onChange={e => setStartDate(e.target.value)} />
         </div>
-        <div>
+        <div className="min-w-0">
           <label className={labelCls}>End Date</label>
           <input type="date" className={inputCls} value={endDate} onChange={e => setEndDate(e.target.value)} />
         </div>

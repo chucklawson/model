@@ -6,6 +6,40 @@ import { runEmaLongSimulation } from './EmaLongSimulatorEngine';
 import type { AdjBar } from './SimulatorTypes';
 import type { DeepRegressionParams, DeepRegressionDayResult, DeepRegressionResult } from './DeepRegressionTypes';
 
+// Runs `tasks` in parallel, at most `limit` at a time, preserving result order.
+async function runWithConcurrency<T>(
+  tasks: (() => Promise<T>)[],
+  limit: number,
+): Promise<T[]> {
+  const results: T[] = new Array(tasks.length);
+  let nextIdx = 0;
+
+  async function drain() {
+    while (nextIdx < tasks.length) {
+      const i = nextIdx++;
+      results[i] = await tasks[i]();
+    }
+  }
+
+  const slots = Math.min(limit, tasks.length);
+  await Promise.all(Array.from({ length: slots }, drain));
+  return results;
+}
+
+// Cap concurrent day-optimizations so total live workers ≈ 2× hardwareConcurrency.
+// Each runEmaOptimizer call spawns up to hardwareConcurrency workers internally,
+// so concurrency = floor(hc / 2) keeps total workers around 2×hc.
+function dayConcurrency(): number {
+  const hc = navigator.hardwareConcurrency ?? 4;
+  return Math.min(Math.max(2, Math.floor(hc / 2)), 8);
+}
+
+const NULL_FIELDS = {
+  ema: null, emaSlope: null,
+  runPnl: null, runPct: null, tradeCount: null,
+  longGainAmt: null, longGainPct: null,
+} as const;
+
 export async function runDeepRegression(
   allBars: HistoricalPriceFull_V3[],
   dividends: Map<string, number>,
@@ -19,11 +53,9 @@ export async function runDeepRegression(
 
   if (N === 0) throw new Error('No bars in the target date range.');
 
-  // Find where the target period begins in allBars
   const startIdx = allBars.findIndex(b => b.date >= startDate);
   if (startIdx < 0) throw new Error('Target start date not found in loaded data.');
 
-  // Need N-1 bars before target start to form the first rolling window
   if (startIdx < N - 1) {
     throw new Error(
       `Not enough history for Deep Regression. Need ${N - 1} bars before ${startDate}, ` +
@@ -31,34 +63,31 @@ export async function runDeepRegression(
     );
   }
 
-  const dailyOptimal: DeepRegressionDayResult[] = [];
+  let daysCompleted = 0;
 
-  for (let i = 0; i < N; i++) {
+  async function processDay(i: number): Promise<DeepRegressionDayResult> {
     const dayBar = targetBars[i];
     const dayIdx = startIdx + i;
-
-    // Fixed rolling window of N bars ending at this day (the trading window)
     const windowStart = dayIdx - N + 1;
+
     if (windowStart < 0) {
-      dailyOptimal.push({ date: dayBar.date, period: periodLow, ema: null, emaSlope: null, runPnl: null, runPct: null, tradeCount: null, longGainAmt: null, longGainPct: null });
-      onProgress(i + 1, N);
-      continue;
+      onProgress(++daysCompleted, N);
+      return { date: dayBar.date, period: periodLow, ...NULL_FIELDS };
     }
-    const tradingWindow = allBars.slice(windowStart, dayIdx + 1); // exactly N bars
+
+    const tradingWindow = allBars.slice(windowStart, dayIdx + 1);
 
     if (tradingWindow.length < periodLow + 2) {
-      dailyOptimal.push({ date: dayBar.date, period: periodLow, ema: null, emaSlope: null, runPnl: null, runPct: null, tradeCount: null, longGainAmt: null, longGainPct: null });
-      onProgress(i + 1, N);
-      continue;
+      onProgress(++daysCompleted, N);
+      return { date: dayBar.date, period: periodLow, ...NULL_FIELDS };
     }
 
-    // Extend backwards by 3× periodHigh bars so the EMA is fully warmed up
-    // before the trading window starts (3× reduces residual to < 0.1%).
+    // Extend backwards by 3× periodHigh for EMA warmup (reduces residual to < 0.1%).
     const warmupStart = Math.max(0, windowStart - periodHigh * 3);
     const warmupAndDisplay = allBars.slice(warmupStart, dayIdx + 1);
 
-    // startDate = tradingWindow[0].date so the optimizer only counts trades
-    // inside the N-bar rolling window, not in the warmup prefix.
+    // startDate = tradingWindow[0].date — optimizer scores trades only inside
+    // the N-bar rolling window, not the warmup prefix.
     const dayParams = {
       ticker: params.ticker,
       startDate: tradingWindow[0].date,
@@ -92,8 +121,7 @@ export async function runDeepRegression(
       // fall through with periodLow
     }
 
-    // Extract EMA value and slope for this day using warmup history so it matches
-    // what the optimizer used (no cold-start bias).
+    // EMA value and slope with warmup history (matches what optimizer used).
     let emaValue: number | null = null;
     let emaSlope: number | null = null;
     try {
@@ -113,8 +141,7 @@ export async function runDeepRegression(
       // leave null
     }
 
-    // Run mini-simulation for bestPeriod to capture run P&L and % return.
-    // Use warmupAndDisplay for EMA warmup, tradingWindow as the display/trade range.
+    // Mini-simulation for the best period — gives run P&L and % return.
     let runPnl: number | null = null;
     let runPct: number | null = null;
     let dayTradeCount: number | null = null;
@@ -132,27 +159,20 @@ export async function runDeepRegression(
       // leave null
     }
 
-    // Buy-and-hold for the N-bar rolling window
+    // Buy-and-hold over the N-bar rolling window.
     const entryClose = tradingWindow[0].close;
     const exitClose = tradingWindow[tradingWindow.length - 1].close;
     const longGainAmt = exitClose - entryClose;
     const longGainPct = entryClose > 0 ? (longGainAmt / entryClose) * 100 : null;
 
-    dailyOptimal.push({
-      date: dayBar.date,
-      period: bestPeriod,
-      ema: emaValue,
-      emaSlope,
-      runPnl,
-      runPct,
-      tradeCount: dayTradeCount,
-      longGainAmt,
-      longGainPct,
-    });
-    onProgress(i + 1, N);
+    onProgress(++daysCompleted, N);
+    return { date: dayBar.date, period: bestPeriod, ema: emaValue, emaSlope, runPnl, runPct, tradeCount: dayTradeCount, longGainAmt, longGainPct };
   }
 
-  // Build base indicators (ATR, BB, etc.) for the target period
+  const tasks = Array.from({ length: N }, (_, i) => () => processDay(i));
+  const dailyOptimal = await runWithConcurrency(tasks, dayConcurrency());
+
+  // Build base indicators (ATR, BB, etc.) for the target period.
   const baseIndicatorParams = {
     ticker: params.ticker,
     startDate: params.startDate,
@@ -171,7 +191,7 @@ export async function runDeepRegression(
   };
   const indicators = computeEmaIndicators(allBars, targetBars, baseIndicatorParams);
 
-  // Override ema and emaSlope with per-day optimal values
+  // Override ema and emaSlope with per-day optimal values.
   for (const day of dailyOptimal) {
     const ind = indicators.get(day.date);
     if (ind) {
@@ -189,10 +209,7 @@ export async function runDeepRegression(
     volume: b.volume,
   }));
 
-  const finalSimParams = {
-    ...baseIndicatorParams,
-    emaPeriod: periodLow,
-  };
+  const finalSimParams = { ...baseIndicatorParams, emaPeriod: periodLow };
   const simResult = runEmaLongSimulation(adjBars, indicators, dividends, finalSimParams);
 
   return { ...simResult, dailyOptimal };

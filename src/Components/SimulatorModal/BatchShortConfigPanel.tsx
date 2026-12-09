@@ -130,11 +130,11 @@ export default function BatchShortConfigPanel({
       </div>
 
       <div className="border-t border-slate-600 pt-2 grid grid-cols-2 gap-2">
-        <div>
+        <div className="min-w-0">
           <label className={labelCls}>Start Date</label>
           <input type="date" className={inputCls} value={startDate} onChange={e => setStartDate(e.target.value)} />
         </div>
-        <div>
+        <div className="min-w-0">
           <label className={labelCls}>End Date</label>
           <input type="date" className={inputCls} value={endDate} onChange={e => setEndDate(e.target.value)} />
         </div>
