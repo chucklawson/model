@@ -6,6 +6,7 @@ import EmaLongSimulatorModal from '../../Components/SimulatorModal/EmaLongSimula
 import BatchShortOptimizerModal from '../../Components/SimulatorModal/BatchShortOptimizerModal';
 import BatchEmaLongOptimizerModal from '../../Components/SimulatorModal/BatchEmaLongOptimizerModal';
 import DeepRegressionModal from '../../Components/SimulatorModal/DeepRegressionModal';
+import BatchDeepRegressionModal from '../../Components/SimulatorModal/BatchDeepRegressionModal';
 
 function Simulators() {
   const [showShortMeanReversion, setShowShortMeanReversion] = useState(false);
@@ -14,6 +15,7 @@ function Simulators() {
   const [showBatchShort, setShowBatchShort] = useState(false);
   const [showBatchEmaLong, setShowBatchEmaLong] = useState(false);
   const [showDeepRegression, setShowDeepRegression] = useState(false);
+  const [showBatchDeepRegression, setShowBatchDeepRegression] = useState(false);
 
   useEffect(() => {
     document.title = 'Simulators';
@@ -237,6 +239,40 @@ function Simulators() {
           </button>
         </div>
 
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-fuchsia-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-fuchsia-100 p-3 rounded-lg">
+              <Activity className="text-fuchsia-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">Batch Deep Regression</h3>
+              <span className="text-xs text-fuchsia-600 font-semibold">PORTFOLIO TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Run the Deep Regression walk-forward EMA optimizer across every ticker in
+            selected portfolios. Finds the modal EMA period for each ticker independently.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• Selects tickers from your portfolios automatically</li>
+            <li>• Walk-forward daily EMA optimization per ticker</li>
+            <li>• Modal period: most-selected across all rolling windows</li>
+            <li>• Spreadsheet view: modal period, win rate, P&amp;L, drawdown</li>
+          </ul>
+
+          <button
+            onClick={() => setShowBatchDeepRegression(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white
+                       rounded-lg font-bold hover:from-fuchsia-700 hover:to-purple-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Optimizer
+          </button>
+        </div>
+
       </div>
 
       {showShortMeanReversion && (
@@ -256,6 +292,9 @@ function Simulators() {
       )}
       {showDeepRegression && (
         <DeepRegressionModal onClose={() => setShowDeepRegression(false)} />
+      )}
+      {showBatchDeepRegression && (
+        <BatchDeepRegressionModal onClose={() => setShowBatchDeepRegression(false)} />
       )}
     </div>
   );
