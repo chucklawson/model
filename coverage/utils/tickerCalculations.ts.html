@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">100% </span>
+                <span class="strong">95.91% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>41/41</span>
+                <span class='fraction'>47/49</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">100% </span>
+                <span class="strong">95.23% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>19/19</span>
+                <span class='fraction'>20/21</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">100% </span>
+                <span class="strong">88.88% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>15/15</span>
+                <span class='fraction'>16/18</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
                 <span class="strong">100% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>34/34</span>
+                <span class='fraction'>39/39</span>
             </div>
         
             
@@ -152,7 +152,16 @@
 <a name='L87'></a><a href='#L87'>87</a>
 <a name='L88'></a><a href='#L88'>88</a>
 <a name='L89'></a><a href='#L89'>89</a>
-<a name='L90'></a><a href='#L90'>90</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
+<a name='L90'></a><a href='#L90'>90</a>
+<a name='L91'></a><a href='#L91'>91</a>
+<a name='L92'></a><a href='#L92'>92</a>
+<a name='L93'></a><a href='#L93'>93</a>
+<a name='L94'></a><a href='#L94'>94</a>
+<a name='L95'></a><a href='#L95'>95</a>
+<a name='L96'></a><a href='#L96'>96</a>
+<a name='L97'></a><a href='#L97'>97</a>
+<a name='L98'></a><a href='#L98'>98</a>
+<a name='L99'></a><a href='#L99'>99</a></td><td class="line-coverage quiet"><span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -167,10 +176,17 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">18x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">18x</span>
 <span class="cline-any cline-yes">24x</span>
 <span class="cline-any cline-yes">28x</span>
 <span class="cline-any cline-yes">28x</span>
 <span class="cline-any cline-yes">28x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-yes">28x</span>
+<span class="cline-any cline-yes">24x</span>
+<span class="cline-any cline-yes">24x</span>
+<span class="cline-any cline-yes">24x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">24x</span>
 <span class="cline-any cline-yes">24x</span>
@@ -180,6 +196,8 @@
 <span class="cline-any cline-yes">24x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-yes">24x</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
+<span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
@@ -255,11 +273,18 @@ export function calculateTickerSummaries(lots: TickerLot[], tickers: Ticker[] = 
     return acc;
   }, {} as Record&lt;string, TickerLot[]&gt;);
 &nbsp;
+  const todayStr = new Date().toISOString().slice(0, 10);
+&nbsp;
   return Object.entries(grouped).map(([key, tickerLots]) =&gt; {
     const [ticker, positionType] = key.split('|') as [string, 'long' | 'short'];
     const totalShares = tickerLots.reduce((sum, lot) =&gt; sum + lot.shares, 0);
     const totalCost = tickerLots.reduce((sum, lot) =&gt; sum + lot.totalCost, 0);
     const dates = tickerLots.map(lot =&gt; lot.purchaseDate).sort();
+&nbsp;
+    const todayLots = tickerLots.filter(lot =&gt; lot.purchaseDate === todayStr);
+    const todayShares = todayLots.reduce(<span class="fstat-no" title="function not covered" >(s</span>um, lot) =&gt; <span class="cstat-no" title="statement not covered" >sum + lot.shares, 0</span>);
+    const todayTotalCost = todayLots.reduce(<span class="fstat-no" title="function not covered" >(s</span>um, lot) =&gt; <span class="cstat-no" title="statement not covered" >sum + lot.totalCost, 0</span>);
+    const todayAvgCost = todayShares &gt; 0 ? <span class="branch-0 cbranch-no" title="branch not covered" >todayTotalCost / todayShares : 0</span>;
 &nbsp;
     const allPortfolios = new Set&lt;string&gt;();
     tickerLots.forEach(lot =&gt; {
@@ -281,6 +306,8 @@ export function calculateTickerSummaries(lots: TickerLot[], tickers: Ticker[] = 
       latestPurchase: dates[dates.length - 1],
       portfolios: Array.from(allPortfolios).sort(),
       positionType,
+      todayShares,
+      todayAvgCost,
     };
   }).sort((a, b) =&gt; b.totalCost - a.totalCost);
 }
@@ -337,7 +364,7 @@ export function calculateDividendMetrics(summaries: TickerSummary[]): {
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-12-02T21:44:27.635Z
+                at 2026-12-11T16:48:50.431Z
             </div>
         <script src="../prettify.js"></script>
         <script>

@@ -23,30 +23,30 @@
         <div class='clearfix'>
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Statements</span>
-                <span class='fraction'>0/18</span>
+                <span class='fraction'>18/18</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Branches</span>
-                <span class='fraction'>0/10</span>
+                <span class='fraction'>10/10</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Functions</span>
-                <span class='fraction'>0/3</span>
+                <span class='fraction'>3/3</span>
             </div>
         
             
             <div class='fl pad1y space-right2'>
-                <span class="strong">0% </span>
+                <span class="strong">100% </span>
                 <span class="quiet">Lines</span>
-                <span class='fraction'>0/16</span>
+                <span class='fraction'>16/16</span>
             </div>
         
             
@@ -61,7 +61,7 @@
             </div>
         </template>
     </div>
-    <div class='status-line low'></div>
+    <div class='status-line high'></div>
     <pre><table class="coverage">
 <tr><td class="line-count quiet"><a name='L1'></a><a href='#L1'>1</a>
 <a name='L2'></a><a href='#L2'>2</a>
@@ -120,28 +120,28 @@
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-yes">7x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">7x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">7x</span>
+<span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-yes">3x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-yes">8x</span>
+<span class="cline-any cline-yes">2x</span>
+<span class="cline-any cline-yes">2x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
-<span class="cline-any cline-no">&nbsp;</span>
+<span class="cline-any cline-yes">7x</span>
 <span class="cline-any cline-neutral">&nbsp;</span>
 <span class="cline-any cline-neutral">&nbsp;</span></td><td class="text"><pre class="prettyprint lang-js">import type { SimResult, TradeRecord } from './SimulatorTypes';
 &nbsp;
@@ -155,33 +155,33 @@ export interface SimSummary {
   maxDrawdownPct: number;
 }
 &nbsp;
-export function <span class="fstat-no" title="function not covered" >computeSummary(</span>
+export function computeSummary(
   trades: TradeRecord[],
   equityCurve: SimResult['equityCurve'],
   startingEquity: number
 ): SimSummary {
-  const tradeCount = <span class="cstat-no" title="statement not covered" >trades.length;</span>
-  const winCount = <span class="cstat-no" title="statement not covered" >trades.filter(<span class="fstat-no" title="function not covered" >t =&gt; <span class="cstat-no" title="statement not covered" >t</span>.netPnl &gt; 0)</span>.length;</span>
-  const winRate = <span class="cstat-no" title="statement not covered" >tradeCount &gt; 0 ? winCount / tradeCount : 0;</span>
-  const totalNetPnl = <span class="cstat-no" title="statement not covered" >trades.reduce(<span class="fstat-no" title="function not covered" >(s</span>um, t) =&gt; <span class="cstat-no" title="statement not covered" >sum + t.netPnl, 0</span>);</span>
-  const avgNetPnl = <span class="cstat-no" title="statement not covered" >tradeCount &gt; 0 ? totalNetPnl / tradeCount : 0;</span>
+  const tradeCount = trades.length;
+  const winCount = trades.filter(t =&gt; t.netPnl &gt; 0).length;
+  const winRate = tradeCount &gt; 0 ? winCount / tradeCount : 0;
+  const totalNetPnl = trades.reduce((sum, t) =&gt; sum + t.netPnl, 0);
+  const avgNetPnl = tradeCount &gt; 0 ? totalNetPnl / tradeCount : 0;
 &nbsp;
-  let maxDrawdown = <span class="cstat-no" title="statement not covered" >0;</span>
-  let maxDrawdownPct = <span class="cstat-no" title="statement not covered" >0;</span>
-  let peak = <span class="cstat-no" title="statement not covered" >startingEquity;</span>
+  let maxDrawdown = 0;
+  let maxDrawdownPct = 0;
+  let peak = startingEquity;
 &nbsp;
-<span class="cstat-no" title="statement not covered" >  for (const point of equityCurve) {</span>
-<span class="cstat-no" title="statement not covered" >    if (point.equity &gt; peak) {</span>
-<span class="cstat-no" title="statement not covered" >      peak = point.equity;</span>
+  for (const point of equityCurve) {
+    if (point.equity &gt; peak) {
+      peak = point.equity;
     }
-    const dd = <span class="cstat-no" title="statement not covered" >peak - point.equity;</span>
-<span class="cstat-no" title="statement not covered" >    if (dd &gt; maxDrawdown) {</span>
-<span class="cstat-no" title="statement not covered" >      maxDrawdown = dd;</span>
-<span class="cstat-no" title="statement not covered" >      maxDrawdownPct = peak &gt; 0 ? dd / peak : 0;</span>
+    const dd = peak - point.equity;
+    if (dd &gt; maxDrawdown) {
+      maxDrawdown = dd;
+      maxDrawdownPct = peak &gt; 0 ? dd / peak : 0;
     }
   }
 &nbsp;
-<span class="cstat-no" title="statement not covered" >  return { tradeCount, winCount, winRate, avgNetPnl, totalNetPnl, maxDrawdown, maxDrawdownPct };</span>
+  return { tradeCount, winCount, winRate, avgNetPnl, totalNetPnl, maxDrawdown, maxDrawdownPct };
 }
 &nbsp;</pre></td></tr></table></pre>
 
@@ -190,7 +190,7 @@ export function <span class="fstat-no" title="function not covered" >computeSumm
             <div class='footer quiet pad2 space-top1 center small'>
                 Code coverage generated by
                 <a href="https://istanbul.js.org/" target="_blank" rel="noopener noreferrer">istanbul</a>
-                at 2026-12-02T21:44:27.635Z
+                at 2026-12-11T16:48:50.431Z
             </div>
         <script src="../../prettify.js"></script>
         <script>

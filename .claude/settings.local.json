@@ -127,7 +127,8 @@
       "Bash(Get-ChildItem -Path D:\\\\awsGitRepos\\\\model -Directory)",
       "Bash(echo \"Exit: $?\")",
       "Bash(Get-ChildItem *)",
-      "Bash(cd *)"
+      "Bash(cd *)",
+      "Bash(echo \"LINT_EXIT:$?\")"
     ],
     "deny": [],
     "ask": []
