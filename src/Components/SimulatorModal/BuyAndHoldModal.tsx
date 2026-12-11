@@ -13,10 +13,12 @@ import logger from '../../utils/logger';
 interface TickerResult {
   ticker: string;
   status: 'pending' | 'running' | 'done' | 'error';
+  shares: number;
   startPrice: number;
   endPrice: number;
   tickerReturn: number;
   dollarPnl: number;
+  startingEquity: number;
   finalEquity: number;
   curve: { date: string; equity: number }[];
   errorMsg?: string;
@@ -27,7 +29,6 @@ interface Props {
 }
 
 const client = generateClient<Schema>();
-const STARTING_EQUITY = 10_000;
 
 export default function BuyAndHoldModal({ onClose }: Props) {
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
@@ -90,14 +91,16 @@ export default function BuyAndHoldModal({ onClose }: Props) {
     );
   }, []);
 
-  const handleRun = useCallback(async (startDate: string, endDate: string) => {
-    const tickerSet = new Set<string>();
+  const handleRun = useCallback(async (startDate: string, endDate: string, fixedValuePerTicker: number | null) => {
+    // Build ticker → total shares from all lots in selected portfolios
+    const tickerSharesMap = new Map<string, number>();
     for (const lot of lots) {
       if (lot.portfolios.some(p => selectedPortfolios.includes(p))) {
-        tickerSet.add(lot.ticker.toUpperCase());
+        const t = lot.ticker.toUpperCase();
+        tickerSharesMap.set(t, (tickerSharesMap.get(t) ?? 0) + lot.shares);
       }
     }
-    const tickers = Array.from(tickerSet).sort();
+    const tickers = Array.from(tickerSharesMap.keys()).sort();
     if (tickers.length === 0) return;
 
     setRunning(true);
@@ -105,11 +108,13 @@ export default function BuyAndHoldModal({ onClose }: Props) {
     setResults(tickers.map(ticker => ({
       ticker,
       status: 'pending',
+      shares: 0,
       startPrice: 0,
       endPrice: 0,
       tickerReturn: 0,
       dollarPnl: 0,
-      finalEquity: STARTING_EQUITY,
+      startingEquity: 0,
+      finalEquity: 0,
       curve: [],
     })));
 
@@ -140,23 +145,35 @@ export default function BuyAndHoldModal({ onClose }: Props) {
 
         const firstOpen = displayRange[0].open;
         const lastClose = displayRange[displayRange.length - 1].close;
+
+        const shares = fixedValuePerTicker !== null
+          ? fixedValuePerTicker / firstOpen
+          : (tickerSharesMap.get(ticker) ?? 0);
+
+        if (shares <= 0) {
+          throw new Error('No shares found for ticker');
+        }
+
+        const startingEquity = shares * firstOpen;
+        const finalEquity = shares * lastClose;
+        const dollarPnl = finalEquity - startingEquity;
         const tickerReturn = (lastClose - firstOpen) / firstOpen * 100;
-        const dollarPnl = STARTING_EQUITY * tickerReturn / 100;
-        const finalEquity = STARTING_EQUITY + dollarPnl;
 
         const curve = displayRange.map(b => ({
           date: b.date,
-          equity: STARTING_EQUITY * (b.close / firstOpen),
+          equity: shares * b.close,
         }));
 
         setResults(prev => prev.map(r =>
           r.ticker === ticker ? {
             ticker,
             status: 'done',
+            shares,
             startPrice: firstOpen,
             endPrice: lastClose,
             tickerReturn,
             dollarPnl,
+            startingEquity,
             finalEquity,
             curve,
           } : r
@@ -184,7 +201,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
     return allDates.map(date => {
       let total = 0;
       for (const r of doneResults) {
-        let eq = STARTING_EQUITY;
+        let eq = r.startingEquity;
         for (const pt of r.curve) {
           if (pt.date <= date) eq = pt.equity;
           else break;
@@ -197,8 +214,9 @@ export default function BuyAndHoldModal({ onClose }: Props) {
 
   const doneResults = results.filter(r => r.status === 'done');
   const totalDollarPnl = doneResults.reduce((s, r) => s + r.dollarPnl, 0);
-  const totalStartingEquity = doneResults.length * STARTING_EQUITY;
+  const totalStartingEquity = doneResults.reduce((s, r) => s + r.startingEquity, 0);
   const totalReturnPct = totalStartingEquity > 0 ? totalDollarPnl / totalStartingEquity * 100 : 0;
+  const combinedStartingEquity = totalStartingEquity;
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-stretch justify-stretch overflow-hidden">
@@ -260,7 +278,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
               <div className="bg-slate-800 rounded-lg p-3 flex-shrink-0">
                 <SimulatorEquityCurve
                   equityCurve={combinedCurve}
-                  startingEquity={doneResults.length * STARTING_EQUITY}
+                  startingEquity={combinedStartingEquity}
                   currentIndex={combinedCurve.length - 1}
                 />
               </div>
@@ -272,11 +290,12 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                   <thead>
                     <tr className="text-slate-400 border-b border-slate-700 bg-slate-800/80">
                       <th className="px-3 py-2 font-semibold">Ticker</th>
+                      <th className="px-3 py-2 font-semibold text-right">Shares</th>
                       <th className="px-3 py-2 font-semibold text-right">Start Price</th>
                       <th className="px-3 py-2 font-semibold text-right">End Price</th>
                       <th className="px-3 py-2 font-semibold text-right">Return</th>
                       <th className="px-3 py-2 font-semibold text-right">P&amp;L</th>
-                      <th className="px-3 py-2 font-semibold text-right">Final Equity</th>
+                      <th className="px-3 py-2 font-semibold text-right">Final Value</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -290,7 +309,10 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                           {r.status === 'running' && <span className="text-sky-400 animate-pulse">running…</span>}
                           {r.status === 'pending' && <span className="text-slate-500">pending</span>}
                           {r.status === 'error' && <span className="text-red-400 italic" title={r.errorMsg}>Error</span>}
-                          {r.status === 'done' && `$${r.startPrice.toFixed(2)}`}
+                          {r.status === 'done' && (Number.isInteger(r.shares) ? r.shares.toLocaleString() : r.shares.toFixed(3))}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono text-slate-300">
+                          {r.status === 'done' ? `$${r.startPrice.toFixed(2)}` : '—'}
                         </td>
                         <td className="px-3 py-2 text-right font-mono text-slate-300">
                           {r.status === 'done' ? `$${r.endPrice.toFixed(2)}` : '—'}
@@ -303,7 +325,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                             ? `${r.dollarPnl >= 0 ? '+' : ''}${r.dollarPnl.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}`
                             : '—'}
                         </td>
-                        <td className={`px-3 py-2 text-right font-mono ${r.status === 'done' ? (r.finalEquity >= STARTING_EQUITY ? 'text-green-400' : 'text-red-400') : 'text-slate-500'}`}>
+                        <td className={`px-3 py-2 text-right font-mono ${r.status === 'done' ? (r.finalEquity >= r.startingEquity ? 'text-green-400' : 'text-red-400') : 'text-slate-500'}`}>
                           {r.status === 'done'
                             ? r.finalEquity.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
                             : '—'}
