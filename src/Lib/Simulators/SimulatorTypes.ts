@@ -135,7 +135,11 @@ export type LogEvent =
   | 'SKIP_SHARES'
   | 'SKIP_RR'
   | 'EMA_BUY'
-  | 'EMA_SELL';
+  | 'EMA_SELL'
+  | 'EMA_SHORT'
+  | 'EMA_COVER'
+  | 'EMA_FLIP_SHORT'
+  | 'EMA_FLIP_LONG';
 
 export interface LogEntry {
   barIndex: number;

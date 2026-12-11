@@ -3,8 +3,11 @@ import { Activity } from 'lucide-react';
 import ShortMeanReversionModal from '../../Components/SimulatorModal/ShortMeanReversionModal';
 import LongMeanReversionModal from '../../Components/SimulatorModal/LongMeanReversionModal';
 import EmaLongSimulatorModal from '../../Components/SimulatorModal/EmaLongSimulatorModal';
+import EmaShortSimulatorModal from '../../Components/SimulatorModal/EmaShortSimulatorModal';
+import EmaLongShortSimulatorModal from '../../Components/SimulatorModal/EmaLongShortSimulatorModal';
 import BatchShortOptimizerModal from '../../Components/SimulatorModal/BatchShortOptimizerModal';
 import BatchEmaLongOptimizerModal from '../../Components/SimulatorModal/BatchEmaLongOptimizerModal';
+import BatchEmaShortOptimizerModal from '../../Components/SimulatorModal/BatchEmaShortOptimizerModal';
 import DeepRegressionModal from '../../Components/SimulatorModal/DeepRegressionModal';
 import BatchDeepRegressionModal from '../../Components/SimulatorModal/BatchDeepRegressionModal';
 
@@ -12,8 +15,11 @@ function Simulators() {
   const [showShortMeanReversion, setShowShortMeanReversion] = useState(false);
   const [showLongMeanReversion, setShowLongMeanReversion] = useState(false);
   const [showEmaLong, setShowEmaLong] = useState(false);
+  const [showEmaShort, setShowEmaShort] = useState(false);
+  const [showEmaLongShort, setShowEmaLongShort] = useState(false);
   const [showBatchShort, setShowBatchShort] = useState(false);
   const [showBatchEmaLong, setShowBatchEmaLong] = useState(false);
+  const [showBatchEmaShort, setShowBatchEmaShort] = useState(false);
   const [showDeepRegression, setShowDeepRegression] = useState(false);
   const [showBatchDeepRegression, setShowBatchDeepRegression] = useState(false);
 
@@ -137,6 +143,74 @@ function Simulators() {
           </button>
         </div>
 
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-rose-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-rose-100 p-3 rounded-lg">
+              <Activity className="text-rose-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">EMA Short Trend</h3>
+              <span className="text-xs text-rose-600 font-semibold">STRATEGY TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Short when the EMA slope turns negative, cover when it turns positive.
+            Mirror of the EMA Long Trend using the same slope-based algorithm.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• EMA slope short/cover signals</li>
+            <li>• Stop loss placed above entry (ATR-based)</li>
+            <li>• Dividends charged to short position</li>
+            <li>• Play / pause / step playback with speed control</li>
+          </ul>
+
+          <button
+            onClick={() => setShowEmaShort(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-rose-600 to-pink-600 text-white
+                       rounded-lg font-bold hover:from-rose-700 hover:to-pink-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Simulator
+          </button>
+        </div>
+
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-emerald-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-emerald-100 p-3 rounded-lg">
+              <Activity className="text-emerald-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">EMA Long/Short</h3>
+              <span className="text-xs text-emerald-600 font-semibold">STRATEGY TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Always in a position: go long on BUY signal, flip to short on SELL signal.
+            Covers and reverses on opposite signals; holds through HOLD periods.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• Flips long↔short on opposite EMA slope signal</li>
+            <li>• Holds through neutral (HOLD) slope periods</li>
+            <li>• Stop exits to idle — awaits next signal to re-enter</li>
+            <li>• Play / pause / step playback with speed control</li>
+          </ul>
+
+          <button
+            onClick={() => setShowEmaLongShort(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white
+                       rounded-lg font-bold hover:from-emerald-700 hover:to-teal-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Simulator
+          </button>
+        </div>
+
         <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-amber-500">
           <div className="flex items-start gap-4 mb-4">
             <div className="bg-amber-100 p-3 rounded-lg">
@@ -198,6 +272,40 @@ function Simulators() {
             onClick={() => setShowBatchEmaLong(true)}
             className="w-full px-6 py-3 bg-gradient-to-r from-violet-600 to-indigo-600 text-white
                        rounded-lg font-bold hover:from-violet-700 hover:to-indigo-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Optimizer
+          </button>
+        </div>
+
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-orange-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-orange-100 p-3 rounded-lg">
+              <Activity className="text-orange-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">Batch EMA Short Optimizer</h3>
+              <span className="text-xs text-orange-600 font-semibold">PORTFOLIO TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Run the EMA Short Trend period optimizer across every ticker in selected portfolios.
+            Sweeps periods 2–225 (step 1) to find the best short EMA for each ticker.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• Selects tickers from your portfolios automatically</li>
+            <li>• Sweeps EMA periods 2–225 to maximize short profit per ticker</li>
+            <li>• Spreadsheet view: SHORT/COVER signal, best period, win rate, P&amp;L</li>
+            <li>• Compare strategy return vs. ticker buy-and-hold</li>
+          </ul>
+
+          <button
+            onClick={() => setShowBatchEmaShort(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-orange-600 to-rose-600 text-white
+                       rounded-lg font-bold hover:from-orange-700 hover:to-rose-700
                        transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
           >
             <Activity size={20} />
@@ -284,11 +392,20 @@ function Simulators() {
       {showEmaLong && (
         <EmaLongSimulatorModal onClose={() => setShowEmaLong(false)} />
       )}
+      {showEmaShort && (
+        <EmaShortSimulatorModal onClose={() => setShowEmaShort(false)} />
+      )}
+      {showEmaLongShort && (
+        <EmaLongShortSimulatorModal onClose={() => setShowEmaLongShort(false)} />
+      )}
       {showBatchShort && (
         <BatchShortOptimizerModal onClose={() => setShowBatchShort(false)} />
       )}
       {showBatchEmaLong && (
         <BatchEmaLongOptimizerModal onClose={() => setShowBatchEmaLong(false)} />
+      )}
+      {showBatchEmaShort && (
+        <BatchEmaShortOptimizerModal onClose={() => setShowBatchEmaShort(false)} />
       )}
       {showDeepRegression && (
         <DeepRegressionModal onClose={() => setShowDeepRegression(false)} />
