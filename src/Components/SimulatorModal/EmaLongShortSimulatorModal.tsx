@@ -305,7 +305,7 @@ export default function EmaLongShortSimulatorModal({ onClose }: Props) {
               <>
                 <SimulatorStateDisplay log={result.log} currentIndex={currentIndex} />
 
-                <SimulatorSummary result={result} currentIndex={currentIndex} buySlope={currentParams?.buySlope} sellSlope={currentParams?.sellSlope} />
+                <SimulatorSummary result={result} currentIndex={currentIndex} buySlope={currentParams?.buySlope} sellSlope={currentParams?.sellSlope} sellLabel="SHORT" />
 
                 <SimulatorControls
                   isPlaying={isPlaying}

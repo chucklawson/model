@@ -7,6 +7,7 @@ interface Props {
   currentIndex: number;
   buySlope?: number;
   sellSlope?: number;
+  sellLabel?: string;
 }
 
 function Stat({ label, value, color }: { label: string; value: string; color?: string }) {
@@ -18,7 +19,7 @@ function Stat({ label, value, color }: { label: string; value: string; color?: s
   );
 }
 
-export default function SimulatorSummary({ result, currentIndex, buySlope, sellSlope }: Props) {
+export default function SimulatorSummary({ result, currentIndex, buySlope, sellSlope, sellLabel = 'SELL' }: Props) {
   const visibleTrades = result.trades.filter(t => t.exitIndex <= currentIndex);
   const visibleEquity = result.equityCurve.slice(0, currentIndex + 1);
   const summary: SimSummary = computeSummary(visibleTrades, visibleEquity, result.startingEquity);
@@ -76,7 +77,7 @@ export default function SimulatorSummary({ result, currentIndex, buySlope, sellS
         value={`${tickerReturn >= 0 ? '+' : ''}${tickerReturn.toFixed(1)}%`}
         color={tickerReturn >= 0 ? 'text-green-400' : 'text-red-400'} />
       {emaBadge === 'buy' && <span className={`px-3 py-1 rounded-full text-sm font-bold bg-green-600 text-white${emaBadgeFlash ? ' animate-pulse' : ''}`}>BUY</span>}
-      {emaBadge === 'sell' && <span className={`px-3 py-1 rounded-full text-sm font-bold bg-red-600 text-white${emaBadgeFlash ? ' animate-pulse' : ''}`}>SELL</span>}
+      {emaBadge === 'sell' && <span className={`px-3 py-1 rounded-full text-sm font-bold bg-red-600 text-white${emaBadgeFlash ? ' animate-pulse' : ''}`}>{sellLabel}</span>}
       {emaBadge === 'hold' && <span className="px-3 py-1 rounded-full text-sm font-bold bg-amber-600 text-white">HOLD</span>}
     </div>
   );
