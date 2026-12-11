@@ -135,10 +135,10 @@ export function runEmaLongShortSimulation(
         addLog(logEntries, i, bar.date, 'IDLE', 'Last bar reached; skipping pending long entry');
         state = { phase: 'idle' };
       } else {
-        const atr = state.atr;
+        const atr: number = state.atr;
         const entryPrice = bar.open + params.slippage;
-        const stopDist = params.stopAtrMult * atr;
-        const stopPrice = entryPrice - stopDist;
+        const stopDist: number = params.stopAtrMult * atr;
+        const stopPrice: number = entryPrice - stopDist;
         const shares = Math.floor(params.riskPerTrade / stopDist);
 
         if (shares === 0) {
@@ -170,10 +170,10 @@ export function runEmaLongShortSimulation(
         addLog(logEntries, i, bar.date, 'IDLE', 'Last bar reached; skipping pending short entry');
         state = { phase: 'idle' };
       } else {
-        const atr = state.atr;
+        const atr: number = state.atr;
         const entryPrice = bar.open - params.slippage;
-        const stopDist = params.stopAtrMult * atr;
-        const stopPrice = entryPrice + stopDist;
+        const stopDist: number = params.stopAtrMult * atr;
+        const stopPrice: number = entryPrice + stopDist;
         const shares = Math.floor(params.riskPerTrade / stopDist);
 
         if (shares === 0) {
@@ -201,7 +201,7 @@ export function runEmaLongShortSimulation(
 
     // ── 3. OPEN LONG ──────────────────────────────────────────────────────
     if (state.phase === 'openLong') {
-      const pos = state;
+      const pos = state as Extract<EmaLSPhase, { phase: 'openLong' }>;
 
       const divPerShare = dividends.get(bar.date) ?? 0;
       if (divPerShare > 0) {
@@ -247,11 +247,11 @@ export function runEmaLongShortSimulation(
         addLog(logEntries, i, bar.date, 'EMA_FLIP_SHORT',
           `Flip: closed long @ ${closePrice.toFixed(2)}, opening short`);
 
-        const atr = pos.flipAtr ?? 0;
+        const atr: number = pos.flipAtr ?? 0;
         const shortEntry = bar.open - params.slippage;
-        const stopDist = params.stopAtrMult * atr;
-        const stopPrice = shortEntry + stopDist;
-        const shares = atr > 0 ? Math.floor(params.riskPerTrade / stopDist) : 0;
+        const stopDist: number = params.stopAtrMult * atr;
+        const stopPrice: number = shortEntry + stopDist;
+        const shares: number = atr > 0 ? Math.floor(params.riskPerTrade / stopDist) : 0;
 
         if (shares === 0) {
           addLog(logEntries, i, bar.date, 'SKIP_SHARES', 'Flip short: ATR too large; shares=0, going idle');
@@ -326,7 +326,7 @@ export function runEmaLongShortSimulation(
 
     // ── 4. OPEN SHORT ─────────────────────────────────────────────────────
     if (state.phase === 'openShort') {
-      const pos = state;
+      const pos = state as Extract<EmaLSPhase, { phase: 'openShort' }>;
 
       // Shorts PAY dividends
       const divPerShare = dividends.get(bar.date) ?? 0;
@@ -344,7 +344,7 @@ export function runEmaLongShortSimulation(
         exitReason = 'stop';
         exitEvent = 'STOP_GAP';
         addLog(logEntries, i, bar.date, exitEvent,
-          `Gap open ${bar.open.toFixed(2)} >= stop ${pos.stopPrice.toFixed(2)}; fill ${exitPrice.toFixed(2)}`);
+          `Gap open ${bar.open.toFixed(2)} >= stop ${pos.stopPrice.toFixed(2)}; fill ${exitPrice!.toFixed(2)}`);
       } else if (bar.high >= pos.stopPrice) {
         exitPrice = pos.stopPrice + params.slippage;
         exitReason = 'stop';
@@ -373,11 +373,11 @@ export function runEmaLongShortSimulation(
         addLog(logEntries, i, bar.date, 'EMA_FLIP_LONG',
           `Flip: covered short @ ${closePrice.toFixed(2)}, opening long`);
 
-        const atr = pos.flipAtr ?? 0;
+        const atr: number = pos.flipAtr ?? 0;
         const longEntry = bar.open + params.slippage;
-        const stopDist = params.stopAtrMult * atr;
-        const stopPrice = longEntry - stopDist;
-        const shares = atr > 0 ? Math.floor(params.riskPerTrade / stopDist) : 0;
+        const stopDist: number = params.stopAtrMult * atr;
+        const stopPrice: number = longEntry - stopDist;
+        const shares: number = atr > 0 ? Math.floor(params.riskPerTrade / stopDist) : 0;
 
         if (shares === 0) {
           addLog(logEntries, i, bar.date, 'SKIP_SHARES', 'Flip long: ATR too large; shares=0, going idle');
