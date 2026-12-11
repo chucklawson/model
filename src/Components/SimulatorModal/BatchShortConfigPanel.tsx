@@ -102,6 +102,7 @@ export default function BatchShortConfigPanel({
   const inputCls = 'w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-amber-400';
   const labelCls = 'text-xs text-slate-500 mb-0.5 block';
   const canRun = startDate && endDate && selectedPortfolios.length > 0 && !running;
+  const sortedPortfolios = [...portfolios].sort((a, b) => a.name.localeCompare(b.name));
 
   return (
     <div className="bg-slate-800 text-white p-4 rounded-lg flex flex-col gap-3 w-72 flex-shrink-0">
@@ -114,7 +115,7 @@ export default function BatchShortConfigPanel({
           <div className="text-xs text-slate-500 italic">No portfolios found</div>
         ) : (
           <div className="flex flex-col gap-1.5">
-            {portfolios.map(p => (
+            {sortedPortfolios.map(p => (
               <label key={p.id} className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
                 <input
                   type="checkbox"
