@@ -268,6 +268,8 @@ export default function BatchEmaLongShortOptimizerModal({ onClose }: Props) {
 
   const doneCount = results.filter(r => r.status === 'done').length;
   const totalNetPnlAll = results.filter(r => r.status === 'done').reduce((s, r) => s + r.totalNetPnl, 0);
+  const bhResults = results.filter(r => r.status === 'done' && r.tickerReturn !== null);
+  const totalBuyHold = bhResults.reduce((s, r) => s + (r.tickerReturn! / 100 * 10_000), 0);
 
   function errorLabel(msg?: string): string {
     if (!msg) return 'Error';
@@ -292,9 +294,17 @@ export default function BatchEmaLongShortOptimizerModal({ onClose }: Props) {
               </span>
             )}
             {doneCount > 0 && !running && (
-              <span className={`text-sm font-mono font-bold ${totalNetPnlAll >= 0 ? 'text-green-400' : 'text-red-400'}`}>
-                Portfolio Net P&amp;L: {totalNetPnlAll >= 0 ? '+' : ''}{totalNetPnlAll.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
-                {' '}({totalNetPnlAll >= 0 ? '+' : ''}{(totalNetPnlAll / (doneCount * 10_000) * 100).toFixed(1)}%)
+              <span className="text-sm font-mono font-bold flex items-center gap-4">
+                <span className={totalNetPnlAll >= 0 ? 'text-green-400' : 'text-red-400'}>
+                  Portfolio Net P&amp;L: {totalNetPnlAll >= 0 ? '+' : ''}{totalNetPnlAll.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                  {' '}({totalNetPnlAll >= 0 ? '+' : ''}{(totalNetPnlAll / (doneCount * 10_000) * 100).toFixed(1)}%)
+                </span>
+                {bhResults.length > 0 && (
+                  <span className={totalBuyHold >= 0 ? 'text-green-400' : 'text-red-400'}>
+                    Buy &amp; Hold: {totalBuyHold >= 0 ? '+' : ''}{totalBuyHold.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                    {' '}({totalBuyHold >= 0 ? '+' : ''}{(totalBuyHold / (bhResults.length * 10_000) * 100).toFixed(1)}%)
+                  </span>
+                )}
               </span>
             )}
             <button onClick={onClose} className="p-1.5 hover:bg-slate-700 rounded-lg transition-colors">
