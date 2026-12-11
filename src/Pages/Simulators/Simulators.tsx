@@ -8,6 +8,7 @@ import EmaLongShortSimulatorModal from '../../Components/SimulatorModal/EmaLongS
 import BatchShortOptimizerModal from '../../Components/SimulatorModal/BatchShortOptimizerModal';
 import BatchEmaLongOptimizerModal from '../../Components/SimulatorModal/BatchEmaLongOptimizerModal';
 import BatchEmaShortOptimizerModal from '../../Components/SimulatorModal/BatchEmaShortOptimizerModal';
+import BatchEmaLongShortOptimizerModal from '../../Components/SimulatorModal/BatchEmaLongShortOptimizerModal';
 import DeepRegressionModal from '../../Components/SimulatorModal/DeepRegressionModal';
 import BatchDeepRegressionModal from '../../Components/SimulatorModal/BatchDeepRegressionModal';
 
@@ -20,6 +21,7 @@ function Simulators() {
   const [showBatchShort, setShowBatchShort] = useState(false);
   const [showBatchEmaLong, setShowBatchEmaLong] = useState(false);
   const [showBatchEmaShort, setShowBatchEmaShort] = useState(false);
+  const [showBatchEmaLongShort, setShowBatchEmaLongShort] = useState(false);
   const [showDeepRegression, setShowDeepRegression] = useState(false);
   const [showBatchDeepRegression, setShowBatchDeepRegression] = useState(false);
 
@@ -313,6 +315,40 @@ function Simulators() {
           </button>
         </div>
 
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-emerald-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-emerald-100 p-3 rounded-lg">
+              <Activity className="text-emerald-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">Batch EMA Long/Short Optimizer</h3>
+              <span className="text-xs text-emerald-600 font-semibold">PORTFOLIO TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Run the EMA Long/Short period optimizer across every ticker in selected portfolios.
+            Sweeps periods 2–225 to find the best always-in period for each ticker independently.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• Selects tickers from your portfolios automatically</li>
+            <li>• Sweeps EMA periods 2–225 to maximize long/short profit per ticker</li>
+            <li>• Spreadsheet view: LONG/SHORT/HOLD signal, best period, win rate, P&amp;L</li>
+            <li>• Compare strategy return vs. ticker buy-and-hold</li>
+          </ul>
+
+          <button
+            onClick={() => setShowBatchEmaLongShort(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white
+                       rounded-lg font-bold hover:from-emerald-700 hover:to-teal-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Optimizer
+          </button>
+        </div>
+
         <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-purple-500">
           <div className="flex items-start gap-4 mb-4">
             <div className="bg-purple-100 p-3 rounded-lg">
@@ -406,6 +442,9 @@ function Simulators() {
       )}
       {showBatchEmaShort && (
         <BatchEmaShortOptimizerModal onClose={() => setShowBatchEmaShort(false)} />
+      )}
+      {showBatchEmaLongShort && (
+        <BatchEmaLongShortOptimizerModal onClose={() => setShowBatchEmaLongShort(false)} />
       )}
       {showDeepRegression && (
         <DeepRegressionModal onClose={() => setShowDeepRegression(false)} />
