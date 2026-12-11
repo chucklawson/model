@@ -1,0 +1,328 @@
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { X } from 'lucide-react';
+import { generateClient } from 'aws-amplify/data';
+import type { Schema } from '../../../amplify/data/resource';
+import { applyAdjustment } from '../../Lib/Simulators/SimulatorIndicators';
+import { callFmpApi } from '../../utils/fmpApiClient';
+import type HistoricalPriceFull_V3 from '../../Lib/HistoricalPriceFull_V3';
+import type { Portfolio, TickerLot } from '../../types';
+import BuyAndHoldConfigPanel from './BuyAndHoldConfigPanel';
+import SimulatorEquityCurve from './SimulatorEquityCurve';
+import logger from '../../utils/logger';
+
+interface TickerResult {
+  ticker: string;
+  status: 'pending' | 'running' | 'done' | 'error';
+  startPrice: number;
+  endPrice: number;
+  tickerReturn: number;
+  dollarPnl: number;
+  finalEquity: number;
+  curve: { date: string; equity: number }[];
+  errorMsg?: string;
+}
+
+interface Props {
+  onClose: () => void;
+}
+
+const client = generateClient<Schema>();
+const STARTING_EQUITY = 10_000;
+
+export default function BuyAndHoldModal({ onClose }: Props) {
+  const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
+  const [lots, setLots] = useState<TickerLot[]>([]);
+  const [selectedPortfolios, setSelectedPortfolios] = useState<string[]>(['General', 'Reserve', 'Rollover', 'Roth-Jpm']);
+  const [results, setResults] = useState<TickerResult[]>([]);
+  const [running, setRunning] = useState(false);
+  const [progress, setProgress] = useState({ done: 0, total: 0 });
+
+  useEffect(() => {
+    const portfolioSub = client.models.Portfolio.observeQuery().subscribe({
+      next: ({ items }) => {
+        setPortfolios(items.map(item => ({
+          id: item.id,
+          name: item.name,
+          description: item.description ?? '',
+          createdAt: item.createdAt ?? undefined,
+          updatedAt: item.updatedAt ?? undefined,
+          owner: item.owner ?? undefined,
+        })));
+      },
+      error: (err: Error) => logger.error({ error: err }, 'BuyAndHold: Portfolio subscription error'),
+    });
+
+    const lotSub = client.models.TickerLot.observeQuery().subscribe({
+      next: ({ items }) => {
+        setLots(items
+          .filter(item => item !== null)
+          .map(item => ({
+            id: item.id,
+            ticker: item.ticker,
+            shares: item.shares,
+            costPerShare: item.costPerShare,
+            purchaseDate: item.purchaseDate,
+            portfolios: (item.portfolios ?? []).filter((p: string | null): p is string => p !== null),
+            calculateAccumulatedProfitLoss: item.calculateAccumulatedProfitLoss ?? true,
+            isDividend: item.isDividend ?? false,
+            isShort: item.isShort ?? false,
+            baseYield: item.baseYield ?? 0,
+            notes: item.notes ?? '',
+            totalCost: item.totalCost ?? item.shares * item.costPerShare,
+            createdAt: item.createdAt ?? undefined,
+            updatedAt: item.updatedAt ?? undefined,
+            owner: item.owner ?? undefined,
+          }))
+        );
+      },
+      error: (err: Error) => logger.error({ error: err }, 'BuyAndHold: TickerLot subscription error'),
+    });
+
+    return () => {
+      portfolioSub.unsubscribe();
+      lotSub.unsubscribe();
+    };
+  }, []);
+
+  const handleTogglePortfolio = useCallback((name: string) => {
+    setSelectedPortfolios(prev =>
+      prev.includes(name) ? prev.filter(p => p !== name) : [...prev, name]
+    );
+  }, []);
+
+  const handleRun = useCallback(async (startDate: string, endDate: string) => {
+    const tickerSet = new Set<string>();
+    for (const lot of lots) {
+      if (lot.portfolios.some(p => selectedPortfolios.includes(p))) {
+        tickerSet.add(lot.ticker.toUpperCase());
+      }
+    }
+    const tickers = Array.from(tickerSet).sort();
+    if (tickers.length === 0) return;
+
+    setRunning(true);
+    setProgress({ done: 0, total: tickers.length });
+    setResults(tickers.map(ticker => ({
+      ticker,
+      status: 'pending',
+      startPrice: 0,
+      endPrice: 0,
+      tickerReturn: 0,
+      dollarPnl: 0,
+      finalEquity: STARTING_EQUITY,
+      curve: [],
+    })));
+
+    for (let i = 0; i < tickers.length; i++) {
+      const ticker = tickers[i];
+
+      setResults(prev => prev.map(r =>
+        r.ticker === ticker ? { ...r, status: 'running' } : r
+      ));
+
+      try {
+        const priceResp = await callFmpApi<{ historical: HistoricalPriceFull_V3[] }>({
+          endpoint: `/api/v3/historical-price-full/${ticker}`,
+          queryParams: { from: startDate, to: endDate },
+        });
+
+        if (!priceResp.historical || priceResp.historical.length === 0) {
+          throw new Error(`No price data for ${ticker}`);
+        }
+
+        const chronological = [...priceResp.historical].reverse();
+        const adjusted = applyAdjustment(chronological);
+        const displayRange = adjusted.filter(b => b.date >= startDate);
+
+        if (displayRange.length < 2) {
+          throw new Error('Insufficient data in date range');
+        }
+
+        const firstOpen = displayRange[0].open;
+        const lastClose = displayRange[displayRange.length - 1].close;
+        const tickerReturn = (lastClose - firstOpen) / firstOpen * 100;
+        const dollarPnl = STARTING_EQUITY * tickerReturn / 100;
+        const finalEquity = STARTING_EQUITY + dollarPnl;
+
+        const curve = displayRange.map(b => ({
+          date: b.date,
+          equity: STARTING_EQUITY * (b.close / firstOpen),
+        }));
+
+        setResults(prev => prev.map(r =>
+          r.ticker === ticker ? {
+            ticker,
+            status: 'done',
+            startPrice: firstOpen,
+            endPrice: lastClose,
+            tickerReturn,
+            dollarPnl,
+            finalEquity,
+            curve,
+          } : r
+        ));
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Error';
+        logger.error({ error: err, ticker }, 'BuyAndHold: ticker failed');
+        setResults(prev => prev.map(r =>
+          r.ticker === ticker ? { ...r, status: 'error', errorMsg: msg } : r
+        ));
+      }
+
+      setProgress({ done: i + 1, total: tickers.length });
+    }
+
+    setRunning(false);
+  }, [lots, selectedPortfolios]);
+
+  const combinedCurve = useMemo(() => {
+    const doneResults = results.filter(r => r.status === 'done' && r.curve.length > 0);
+    if (doneResults.length === 0) return [];
+
+    const allDates = Array.from(new Set(doneResults.flatMap(r => r.curve.map(p => p.date)))).sort();
+
+    return allDates.map(date => {
+      let total = 0;
+      for (const r of doneResults) {
+        let eq = STARTING_EQUITY;
+        for (const pt of r.curve) {
+          if (pt.date <= date) eq = pt.equity;
+          else break;
+        }
+        total += eq;
+      }
+      return { date, equity: total };
+    });
+  }, [results]);
+
+  const doneResults = results.filter(r => r.status === 'done');
+  const totalDollarPnl = doneResults.reduce((s, r) => s + r.dollarPnl, 0);
+  const totalStartingEquity = doneResults.length * STARTING_EQUITY;
+  const totalReturnPct = totalStartingEquity > 0 ? totalDollarPnl / totalStartingEquity * 100 : 0;
+
+  return (
+    <div className="fixed inset-0 z-50 bg-black/80 flex items-stretch justify-stretch overflow-hidden">
+      <div className="flex flex-col w-full h-full bg-slate-900 text-white overflow-hidden">
+
+        {/* Header */}
+        <div className="flex items-center justify-between px-4 py-3 bg-slate-800 border-b border-slate-700 flex-shrink-0">
+          <h2 className="text-lg font-bold text-sky-300">Buy &amp; Hold</h2>
+          <div className="flex items-center gap-4">
+            {running && (
+              <span className="text-sm text-slate-400">
+                {progress.done} / {progress.total} tickers complete
+              </span>
+            )}
+            {doneResults.length > 0 && !running && (
+              <span className={`text-sm font-mono font-bold ${totalDollarPnl >= 0 ? 'text-green-400' : 'text-red-400'}`}>
+                Portfolio Return: {totalDollarPnl >= 0 ? '+' : ''}{totalDollarPnl.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                {' '}({totalReturnPct >= 0 ? '+' : ''}{totalReturnPct.toFixed(1)}%)
+              </span>
+            )}
+            <button onClick={onClose} className="p-1.5 hover:bg-slate-700 rounded-lg transition-colors">
+              <X size={20} />
+            </button>
+          </div>
+        </div>
+
+        {/* Body */}
+        <div className="flex flex-1 min-h-0 overflow-hidden">
+
+          {/* Left: config panel */}
+          <div className="overflow-y-auto flex-shrink-0 p-3">
+            <BuyAndHoldConfigPanel
+              portfolios={portfolios}
+              selectedPortfolios={selectedPortfolios}
+              onTogglePortfolio={handleTogglePortfolio}
+              onRun={handleRun}
+              running={running}
+            />
+          </div>
+
+          {/* Right: results */}
+          <div className="flex flex-col flex-1 min-w-0 p-3 gap-2 overflow-y-auto">
+
+            {running && (
+              <div className="bg-slate-800 rounded-lg px-4 py-3 text-sm flex-shrink-0">
+                <div className="flex justify-between text-slate-300 mb-1.5">
+                  <span>Fetching… {progress.done} / {progress.total} tickers</span>
+                </div>
+                <div className="w-full bg-slate-700 rounded-full h-2">
+                  <div
+                    className="bg-sky-400 h-2 rounded-full transition-all"
+                    style={{ width: progress.total > 0 ? `${(progress.done / progress.total) * 100}%` : '0%' }}
+                  />
+                </div>
+              </div>
+            )}
+
+            {combinedCurve.length > 0 && (
+              <div className="bg-slate-800 rounded-lg p-3 flex-shrink-0">
+                <SimulatorEquityCurve
+                  equityCurve={combinedCurve}
+                  startingEquity={doneResults.length * STARTING_EQUITY}
+                  currentIndex={combinedCurve.length - 1}
+                />
+              </div>
+            )}
+
+            {results.length > 0 && (
+              <div className="bg-slate-800 rounded-lg overflow-hidden flex-shrink-0">
+                <table className="w-full text-xs text-left">
+                  <thead>
+                    <tr className="text-slate-400 border-b border-slate-700 bg-slate-800/80">
+                      <th className="px-3 py-2 font-semibold">Ticker</th>
+                      <th className="px-3 py-2 font-semibold text-right">Start Price</th>
+                      <th className="px-3 py-2 font-semibold text-right">End Price</th>
+                      <th className="px-3 py-2 font-semibold text-right">Return</th>
+                      <th className="px-3 py-2 font-semibold text-right">P&amp;L</th>
+                      <th className="px-3 py-2 font-semibold text-right">Final Equity</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {results.map((r, i) => (
+                      <tr
+                        key={r.ticker}
+                        className={`border-b border-slate-700/50 ${i % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/60'}`}
+                      >
+                        <td className="px-3 py-2 font-mono font-bold text-white">{r.ticker}</td>
+                        <td className="px-3 py-2 text-right font-mono text-slate-300">
+                          {r.status === 'running' && <span className="text-sky-400 animate-pulse">running…</span>}
+                          {r.status === 'pending' && <span className="text-slate-500">pending</span>}
+                          {r.status === 'error' && <span className="text-red-400 italic" title={r.errorMsg}>Error</span>}
+                          {r.status === 'done' && `$${r.startPrice.toFixed(2)}`}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono text-slate-300">
+                          {r.status === 'done' ? `$${r.endPrice.toFixed(2)}` : '—'}
+                        </td>
+                        <td className={`px-3 py-2 text-right font-mono ${r.status === 'done' ? (r.tickerReturn >= 0 ? 'text-green-400' : 'text-red-400') : 'text-slate-500'}`}>
+                          {r.status === 'done' ? `${r.tickerReturn >= 0 ? '+' : ''}${r.tickerReturn.toFixed(2)}%` : '—'}
+                        </td>
+                        <td className={`px-3 py-2 text-right font-mono ${r.status === 'done' ? (r.dollarPnl >= 0 ? 'text-green-400' : 'text-red-400') : 'text-slate-500'}`}>
+                          {r.status === 'done'
+                            ? `${r.dollarPnl >= 0 ? '+' : ''}${r.dollarPnl.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}`
+                            : '—'}
+                        </td>
+                        <td className={`px-3 py-2 text-right font-mono ${r.status === 'done' ? (r.finalEquity >= STARTING_EQUITY ? 'text-green-400' : 'text-red-400') : 'text-slate-500'}`}>
+                          {r.status === 'done'
+                            ? r.finalEquity.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
+                            : '—'}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {results.length === 0 && !running && (
+              <div className="flex-1 flex items-center justify-center text-slate-500 text-sm">
+                Select portfolios and click Run Buy &amp; Hold to begin.
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

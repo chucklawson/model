@@ -11,6 +11,7 @@ import BatchEmaShortOptimizerModal from '../../Components/SimulatorModal/BatchEm
 import BatchEmaLongShortOptimizerModal from '../../Components/SimulatorModal/BatchEmaLongShortOptimizerModal';
 import DeepRegressionModal from '../../Components/SimulatorModal/DeepRegressionModal';
 import BatchDeepRegressionModal from '../../Components/SimulatorModal/BatchDeepRegressionModal';
+import BuyAndHoldModal from '../../Components/SimulatorModal/BuyAndHoldModal';
 
 function Simulators() {
   const [showShortMeanReversion, setShowShortMeanReversion] = useState(false);
@@ -24,6 +25,7 @@ function Simulators() {
   const [showBatchEmaLongShort, setShowBatchEmaLongShort] = useState(false);
   const [showDeepRegression, setShowDeepRegression] = useState(false);
   const [showBatchDeepRegression, setShowBatchDeepRegression] = useState(false);
+  const [showBuyAndHold, setShowBuyAndHold] = useState(false);
 
   useEffect(() => {
     document.title = 'Simulators';
@@ -42,6 +44,40 @@ function Simulators() {
       </header>
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-7xl mx-auto">
+
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-sky-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-sky-100 p-3 rounded-lg">
+              <Activity className="text-sky-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">Buy &amp; Hold</h3>
+              <span className="text-xs text-sky-600 font-semibold">PORTFOLIO TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Measure the buy-and-hold return for every ticker across selected portfolios.
+            $10,000 invested per ticker at first open; returns based on split-adjusted prices.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• Selects tickers from your portfolios automatically</li>
+            <li>• $10,000 starting equity per ticker</li>
+            <li>• Accumulated portfolio equity curve over the period</li>
+            <li>• Spreadsheet: start price, end price, return, P&amp;L per ticker</li>
+          </ul>
+
+          <button
+            onClick={() => setShowBuyAndHold(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-sky-600 to-cyan-600 text-white
+                       rounded-lg font-bold hover:from-sky-700 hover:to-cyan-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Tool
+          </button>
+        </div>
 
         <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-cyan-500">
           <div className="flex items-start gap-4 mb-4">
@@ -417,6 +453,7 @@ function Simulators() {
           </button>
         </div>
 
+
       </div>
 
       {showShortMeanReversion && (
@@ -451,6 +488,9 @@ function Simulators() {
       )}
       {showBatchDeepRegression && (
         <BatchDeepRegressionModal onClose={() => setShowBatchDeepRegression(false)} />
+      )}
+      {showBuyAndHold && (
+        <BuyAndHoldModal onClose={() => setShowBuyAndHold(false)} />
       )}
     </div>
   );
