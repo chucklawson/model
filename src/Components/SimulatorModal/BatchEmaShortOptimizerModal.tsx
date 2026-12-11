@@ -105,7 +105,7 @@ export default function BatchEmaShortOptimizerModal({ onClose }: Props) {
     );
   }, []);
 
-  const handleRun = useCallback(async (baseParams: Omit<EmaSimulatorParams, 'ticker'>) => {
+  const handleRun = useCallback(async (baseParams: Omit<EmaSimulatorParams, 'ticker'>, periodLow: number, periodHigh: number, periodStep: number) => {
     const tickerSet = new Set<string>();
     for (const lot of lots) {
       if (lot.portfolios.some(p => selectedPortfolios.includes(p))) {
@@ -179,9 +179,9 @@ export default function BatchEmaShortOptimizerModal({ onClose }: Props) {
           adjusted,
           divMap,
           paramsForTicker,
-          2,
-          225,
-          1,
+          periodLow,
+          periodHigh,
+          periodStep,
           () => {},
         );
 

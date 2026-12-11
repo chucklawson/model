@@ -20,7 +20,7 @@ interface Props {
   portfolios: Portfolio[];
   selectedPortfolios: string[];
   onTogglePortfolio: (name: string) => void;
-  onRun: (params: Omit<EmaSimulatorParams, 'ticker'>) => void;
+  onRun: (params: Omit<EmaSimulatorParams, 'ticker'>, periodLow: number, periodHigh: number, periodStep: number) => void;
   running: boolean;
 }
 
@@ -38,6 +38,9 @@ export default function BatchEmaLongConfigPanel({
   const [commission, setCommission] = useState(EMA_DEFAULT_PARAMS.commission);
   const [buySlope, setBuySlope] = useState(EMA_DEFAULT_PARAMS.buySlope);
   const [sellSlope, setSellSlope] = useState(EMA_DEFAULT_PARAMS.sellSlope);
+  const [periodLow, setPeriodLow] = useState(2);
+  const [periodHigh, setPeriodHigh] = useState(225);
+  const [periodStep, setPeriodStep] = useState(1);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
   // Advanced
@@ -47,21 +50,26 @@ export default function BatchEmaLongConfigPanel({
 
   const handleRun = () => {
     if (!startDate || !endDate || selectedPortfolios.length === 0) return;
-    onRun({
-      startDate,
-      endDate,
-      riskPerTrade,
-      slippage,
-      commission,
-      emaPeriod: EMA_DEFAULT_PARAMS.emaPeriod,
-      buySlope,
-      sellSlope,
-      atrPeriod,
-      stopAtrMult,
-      timeStopBars,
-      initialShares: 0,
-      initialPrice: 0,
-    });
+    onRun(
+      {
+        startDate,
+        endDate,
+        riskPerTrade,
+        slippage,
+        commission,
+        emaPeriod: EMA_DEFAULT_PARAMS.emaPeriod,
+        buySlope,
+        sellSlope,
+        atrPeriod,
+        stopAtrMult,
+        timeStopBars,
+        initialShares: 0,
+        initialPrice: 0,
+      },
+      periodLow,
+      periodHigh,
+      periodStep,
+    );
   };
 
   const inputCls = 'w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400';
@@ -138,7 +146,28 @@ export default function BatchEmaLongConfigPanel({
               onChange={e => setSellSlope(Number(e.target.value))} />
           </div>
         </div>
-        <p className="text-xs text-slate-500 mt-1">Slope = % change/day (price-normalized). Period swept 2–225 (step 1); best per ticker applied.</p>
+        <p className="text-xs text-slate-500 mt-1">Slope = % change/day (price-normalized).</p>
+      </div>
+
+      <div className="border-t border-slate-600 pt-2">
+        <div className="text-xs text-slate-400 mb-1">Period Sweep</div>
+        <div className="grid grid-cols-3 gap-2">
+          <div>
+            <label className={labelCls}>Low</label>
+            <input type="number" className={inputCls} value={periodLow} min={2}
+              onChange={e => setPeriodLow(Number(e.target.value))} />
+          </div>
+          <div>
+            <label className={labelCls}>High</label>
+            <input type="number" className={inputCls} value={periodHigh} min={2}
+              onChange={e => setPeriodHigh(Number(e.target.value))} />
+          </div>
+          <div>
+            <label className={labelCls}>Step</label>
+            <input type="number" className={inputCls} value={periodStep} min={1}
+              onChange={e => setPeriodStep(Number(e.target.value))} />
+          </div>
+        </div>
       </div>
 
       <button
