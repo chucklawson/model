@@ -37,6 +37,7 @@ export default defineConfig({
         '**/*.test.{ts,tsx}',
         '**/*.integration.test.{ts,tsx}',
         '**/*.e2e.test.{ts,tsx}',
+        '**/*.worker.ts',
       ],
     },
 
