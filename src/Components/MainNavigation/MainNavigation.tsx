@@ -22,10 +22,10 @@ function MainNavigation({ signOut }: MainNavigationProps){
               <Tab pagePath='/' tabImage = {home} tabText='Home' tabWidth='125px'/>
               <Tab pagePath='/tickers' tabImage = {robot} tabText='Tickers' tabWidth='135px'/>
               <Tab pagePath='/portfolio' tabImage = {statistics} tabText='Portfolios' tabWidth='160px'/>
+              <Tab pagePath='/simulators' tabImage={robot} tabText='Engines' tabWidth='155px'/>
               <Tab pagePath='/research' tabImage = {clipboard} tabText='News' tabWidth='165px'/>
               <Tab pagePath='/keymetrics' tabImage={statistics} tabText='Key Metrics' tabWidth='190px'/>
               <Tab pagePath='/calculators' tabImage={math} tabText='Calculators' tabWidth='185px'/>
-              <Tab pagePath='/simulators' tabImage={robot} tabText='Engines' tabWidth='155px'/>
               <Tab pagePath='/historicaldividendentries' tabImage = {budget} tabText='Dividends' tabWidth='185px'/>
               <Tab pagePath='/help' tabImage={clipboard} tabText='Help' tabWidth='145px'/>
               <Tab pagePath='/settings' tabImage={clipboard} tabText='Settings' tabWidth='160px'/>

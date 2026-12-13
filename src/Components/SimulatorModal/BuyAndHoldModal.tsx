@@ -4,6 +4,7 @@ import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../../amplify/data/resource';
 import { applyAdjustment } from '../../Lib/Simulators/SimulatorIndicators';
 import { callFmpApi } from '../../utils/fmpApiClient';
+import { downloadCSV } from '../../utils/tickerExporter';
 import type HistoricalPriceFull_V3 from '../../Lib/HistoricalPriceFull_V3';
 import type { Portfolio, TickerLot } from '../../types';
 import BuyAndHoldConfigPanel from './BuyAndHoldConfigPanel';
@@ -37,6 +38,8 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   const [results, setResults] = useState<TickerResult[]>([]);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [weightDate, setWeightDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
+  const [exporting, setExporting] = useState(false);
 
   useEffect(() => {
     const portfolioSub = client.models.Portfolio.observeQuery().subscribe({
@@ -218,6 +221,44 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   const totalReturnPct = totalStartingEquity > 0 ? totalDollarPnl / totalStartingEquity * 100 : 0;
   const combinedStartingEquity = totalStartingEquity;
 
+  const handleExportCSV = useCallback(async () => {
+    setExporting(true);
+    try {
+      const fromDate = new Date(weightDate);
+      fromDate.setDate(fromDate.getDate() - 10);
+      const fromStr = fromDate.toISOString().slice(0, 10);
+
+      const weightMap = new Map<string, number>();
+      for (const r of doneResults) {
+        try {
+          const resp = await callFmpApi<{ historical: HistoricalPriceFull_V3[] }>({
+            endpoint: `/api/v3/historical-price-full/${r.ticker}`,
+            queryParams: { from: fromStr, to: weightDate },
+          });
+          if (resp.historical && resp.historical.length > 0) {
+            // API returns newest-first; first entry is most recent at or before weightDate
+            weightMap.set(r.ticker, r.shares * resp.historical[0].close);
+          } else {
+            weightMap.set(r.ticker, r.startingEquity);
+          }
+        } catch {
+          weightMap.set(r.ticker, r.startingEquity);
+        }
+      }
+
+      const totalValue = Array.from(weightMap.values()).reduce((s, v) => s + v, 0);
+      const rows = ['Ticker,Weight'];
+      for (const r of doneResults) {
+        const mv = weightMap.get(r.ticker) ?? r.startingEquity;
+        const weight = totalValue > 0 ? (mv / totalValue * 100).toFixed(2) : '0.00';
+        rows.push(`${r.ticker},${weight}%`);
+      }
+      downloadCSV('buy-and-hold-weights.csv', rows.join('\n'));
+    } finally {
+      setExporting(false);
+    }
+  }, [doneResults, weightDate]);
+
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-stretch justify-stretch overflow-hidden">
       <div className="flex flex-col w-full h-full bg-slate-900 text-white overflow-hidden">
@@ -236,6 +277,24 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                 Portfolio Return: {totalDollarPnl >= 0 ? '+' : ''}{totalDollarPnl.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
                 {' '}({totalReturnPct >= 0 ? '+' : ''}{totalReturnPct.toFixed(1)}%)
               </span>
+            )}
+            {doneResults.length > 0 && !running && (
+              <div className="flex items-center gap-2">
+                <label className="text-xs text-slate-400">Weight Date:</label>
+                <input
+                  type="date"
+                  value={weightDate}
+                  onChange={e => setWeightDate(e.target.value)}
+                  className="text-xs bg-slate-700 border border-slate-600 rounded px-2 py-1 text-white"
+                />
+                <button
+                  onClick={handleExportCSV}
+                  disabled={exporting}
+                  className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors"
+                >
+                  {exporting ? 'Exporting…' : 'Export CSV'}
+                </button>
+              </div>
             )}
             <button onClick={onClose} className="p-1.5 hover:bg-slate-700 rounded-lg transition-colors">
               <X size={20} />
