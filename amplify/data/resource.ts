@@ -47,6 +47,16 @@ const schema = a.schema({
       updatedAt: a.datetime(),
     })
     .authorization((allow) => [allow.owner()]),
+
+  CashPosition: a
+    .model({
+      type: a.string().required(),         // 'TREASURY' | 'MONEY_MARKET'
+      label: a.string().required(),
+      principal: a.float().required(),
+      annualYieldPct: a.float().required(),
+      portfolios: a.string().array(),
+    })
+    .authorization((allow) => [allow.owner()]),
 });
 
 

@@ -132,5 +132,17 @@ export interface ImportResult {
   }[];
 }
 
+export interface CashPosition {
+  id?: string;
+  type: 'TREASURY' | 'MONEY_MARKET';
+  label: string;
+  principal: number;
+  annualYieldPct: number;
+  portfolios: string[];
+  createdAt?: string;
+  updatedAt?: string;
+  owner?: string;
+}
+
 // YTD Performance Types
 export type { YTDTickerPerformance, YTDPortfolioPerformance, HistoricalPrice } from './ytd';

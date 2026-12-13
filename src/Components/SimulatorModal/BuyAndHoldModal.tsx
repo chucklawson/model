@@ -6,7 +6,7 @@ import { applyAdjustment } from '../../Lib/Simulators/SimulatorIndicators';
 import { callFmpApi } from '../../utils/fmpApiClient';
 import { downloadCSV } from '../../utils/tickerExporter';
 import type HistoricalPriceFull_V3 from '../../Lib/HistoricalPriceFull_V3';
-import type { Portfolio, TickerLot } from '../../types';
+import type { Portfolio, TickerLot, CashPosition } from '../../types';
 import BuyAndHoldConfigPanel from './BuyAndHoldConfigPanel';
 import SimulatorEquityCurve from './SimulatorEquityCurve';
 import logger from '../../utils/logger';
@@ -22,6 +22,7 @@ interface TickerResult {
   startingEquity: number;
   finalEquity: number;
   curve: { date: string; equity: number }[];
+  dividendIncome?: number;
   errorMsg?: string;
 }
 
@@ -40,6 +41,9 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [weightDate, setWeightDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
   const [exporting, setExporting] = useState(false);
+  const [cashPositions, setCashPositions] = useState<CashPosition[]>([]);
+  const [selectedCashIds, setSelectedCashIds] = useState<string[]>([]);
+  const [includeDividends, setIncludeDividends] = useState(false);
 
   useEffect(() => {
     const portfolioSub = client.models.Portfolio.observeQuery().subscribe({
@@ -82,9 +86,30 @@ export default function BuyAndHoldModal({ onClose }: Props) {
       error: (err: Error) => logger.error({ error: err }, 'BuyAndHold: TickerLot subscription error'),
     });
 
+    const cashSub = client.models.CashPosition.observeQuery().subscribe({
+      next: ({ items }) => {
+        setCashPositions(items
+          .filter(item => item !== null)
+          .map(item => ({
+            id: item.id,
+            type: (item.type as 'TREASURY' | 'MONEY_MARKET'),
+            label: item.label,
+            principal: item.principal,
+            annualYieldPct: item.annualYieldPct,
+            portfolios: (item.portfolios ?? []).filter((p: string | null): p is string => p !== null),
+            createdAt: item.createdAt ?? undefined,
+            updatedAt: item.updatedAt ?? undefined,
+            owner: item.owner ?? undefined,
+          }))
+        );
+      },
+      error: (err: Error) => logger.error({ error: err }, 'BuyAndHold: CashPosition subscription error'),
+    });
+
     return () => {
       portfolioSub.unsubscribe();
       lotSub.unsubscribe();
+      cashSub.unsubscribe();
     };
   }, []);
 
@@ -92,6 +117,18 @@ export default function BuyAndHoldModal({ onClose }: Props) {
     setSelectedPortfolios(prev =>
       prev.includes(name) ? prev.filter(p => p !== name) : [...prev, name]
     );
+  }, []);
+
+  const handleToggleCash = useCallback((id: string) => {
+    setSelectedCashIds(prev => prev.includes(id) ? prev.filter(x => x !== id) : [...prev, id]);
+  }, []);
+
+  const handleCreateCash = useCallback(async (pos: Omit<CashPosition, 'id' | 'createdAt' | 'updatedAt' | 'owner'>) => {
+    await client.models.CashPosition.create(pos);
+  }, []);
+
+  const handleDeleteCash = useCallback(async (id: string) => {
+    await client.models.CashPosition.delete({ id });
   }, []);
 
   const handleRun = useCallback(async (startDate: string, endDate: string, fixedValuePerTicker: number | null) => {
@@ -192,8 +229,30 @@ export default function BuyAndHoldModal({ onClose }: Props) {
       setProgress({ done: i + 1, total: tickers.length });
     }
 
+    if (includeDividends) {
+      for (const ticker of tickers) {
+        try {
+          const divResp = await callFmpApi<{ historical: { date: string; adjDividend: number }[] }>({
+            endpoint: `/api/v3/historical-price-full/stock_dividend/${ticker}`,
+            queryParams: { from: startDate, to: endDate },
+          });
+          const shares = fixedValuePerTicker !== null
+            ? null  // shares were computed per-ticker; read from results state via functional update
+            : (tickerSharesMap.get(ticker) ?? 0);
+          const income = (divResp.historical ?? []).reduce((s, d) => s + d.adjDividend, 0);
+          setResults(prev => prev.map(r => {
+            if (r.ticker !== ticker || r.status !== 'done') return r;
+            const effectiveShares = shares !== null ? shares : r.shares;
+            return { ...r, dividendIncome: income * effectiveShares };
+          }));
+        } catch (err) {
+          logger.error({ error: err, ticker }, 'BuyAndHold: dividend fetch failed');
+        }
+      }
+    }
+
     setRunning(false);
-  }, [lots, selectedPortfolios]);
+  }, [lots, selectedPortfolios, includeDividends]);
 
   const combinedCurve = useMemo(() => {
     const doneResults = results.filter(r => r.status === 'done' && r.curve.length > 0);
@@ -228,6 +287,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
       fromDate.setDate(fromDate.getDate() - 10);
       const fromStr = fromDate.toISOString().slice(0, 10);
 
+      // Fetch current market values for each equity ticker
       const weightMap = new Map<string, number>();
       for (const r of doneResults) {
         try {
@@ -236,7 +296,6 @@ export default function BuyAndHoldModal({ onClose }: Props) {
             queryParams: { from: fromStr, to: weightDate },
           });
           if (resp.historical && resp.historical.length > 0) {
-            // API returns newest-first; first entry is most recent at or before weightDate
             weightMap.set(r.ticker, r.shares * resp.historical[0].close);
           } else {
             weightMap.set(r.ticker, r.startingEquity);
@@ -246,18 +305,34 @@ export default function BuyAndHoldModal({ onClose }: Props) {
         }
       }
 
-      const totalValue = Array.from(weightMap.values()).reduce((s, v) => s + v, 0);
+      const selectedCash = cashPositions.filter(cp => cp.id && selectedCashIds.includes(cp.id));
+      const totalEquity = Array.from(weightMap.values()).reduce((s, v) => s + v, 0);
+      const totalCash = selectedCash.reduce((s, cp) => s + cp.principal, 0);
+      const totalValue = totalEquity + totalCash;
+
       const rows = ['Ticker,Weight'];
       for (const r of doneResults) {
         const mv = weightMap.get(r.ticker) ?? r.startingEquity;
         const weight = totalValue > 0 ? (mv / totalValue * 100).toFixed(2) : '0.00';
         rows.push(`${r.ticker},${weight}%`);
       }
+      for (const cp of selectedCash) {
+        const weight = totalValue > 0 ? (cp.principal / totalValue * 100).toFixed(2) : '0.00';
+        rows.push(`${cp.label},${weight}%`);
+      }
+      if (includeDividends) {
+        const totalDividends = doneResults.reduce((s, r) => s + (r.dividendIncome ?? 0), 0);
+        if (totalDividends > 0) {
+          const weight = totalValue > 0 ? (totalDividends / totalValue * 100).toFixed(2) : '0.00';
+          rows.push(`Dividends,${weight}%`);
+        }
+      }
+
       downloadCSV('buy-and-hold-weights.csv', rows.join('\n'));
     } finally {
       setExporting(false);
     }
-  }, [doneResults, weightDate]);
+  }, [doneResults, weightDate, cashPositions, selectedCashIds, includeDividends]);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-stretch justify-stretch overflow-hidden">
@@ -313,6 +388,13 @@ export default function BuyAndHoldModal({ onClose }: Props) {
               onTogglePortfolio={handleTogglePortfolio}
               onRun={handleRun}
               running={running}
+              cashPositions={cashPositions}
+              selectedCashIds={selectedCashIds}
+              onToggleCash={handleToggleCash}
+              onCreateCash={handleCreateCash}
+              onDeleteCash={handleDeleteCash}
+              includeDividends={includeDividends}
+              onToggleDividends={() => setIncludeDividends(v => !v)}
             />
           </div>
 
