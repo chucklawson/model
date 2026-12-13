@@ -35,7 +35,7 @@ const client = generateClient<Schema>();
 export default function BuyAndHoldModal({ onClose }: Props) {
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
   const [lots, setLots] = useState<TickerLot[]>([]);
-  const [selectedPortfolios, setSelectedPortfolios] = useState<string[]>(['General', 'Reserve', 'Rollover', 'Roth-Jpm']);
+  const [selectedPortfolios, setSelectedPortfolios] = useState<string[]>(['General', 'Reserve', 'Rollover', 'Roth-JPM']);
   const [results, setResults] = useState<TickerResult[]>([]);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
@@ -43,7 +43,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   const [exporting, setExporting] = useState(false);
   const [cashPositions, setCashPositions] = useState<CashPosition[]>([]);
   const [selectedCashIds, setSelectedCashIds] = useState<string[]>([]);
-  const [includeDividends, setIncludeDividends] = useState(false);
+  const [includeDividends, setIncludeDividends] = useState(true);
   const [simStartDate, setSimStartDate] = useState('');
   const [simEndDate, setSimEndDate] = useState('');
 
@@ -90,7 +90,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
 
     const cashSub = client.models.CashPosition.observeQuery().subscribe({
       next: ({ items }) => {
-        setCashPositions(items
+        const mapped = items
           .filter(item => item !== null)
           .map(item => ({
             id: item.id,
@@ -103,8 +103,12 @@ export default function BuyAndHoldModal({ onClose }: Props) {
             createdAt: item.createdAt ?? undefined,
             updatedAt: item.updatedAt ?? undefined,
             owner: item.owner ?? undefined,
-          }))
-        );
+          }));
+        setCashPositions(mapped);
+        setSelectedCashIds(prev => {
+          const newIds = mapped.filter(cp => cp.id && !prev.includes(cp.id)).map(cp => cp.id!);
+          return newIds.length > 0 ? [...prev, ...newIds] : prev;
+        });
       },
       error: (err: Error) => logger.error({ error: err }, 'BuyAndHold: CashPosition subscription error'),
     });
