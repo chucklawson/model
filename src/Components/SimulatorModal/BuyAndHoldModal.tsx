@@ -44,6 +44,8 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   const [cashPositions, setCashPositions] = useState<CashPosition[]>([]);
   const [selectedCashIds, setSelectedCashIds] = useState<string[]>([]);
   const [includeDividends, setIncludeDividends] = useState(false);
+  const [simStartDate, setSimStartDate] = useState('');
+  const [simEndDate, setSimEndDate] = useState('');
 
   useEffect(() => {
     const portfolioSub = client.models.Portfolio.observeQuery().subscribe({
@@ -143,6 +145,8 @@ export default function BuyAndHoldModal({ onClose }: Props) {
     const tickers = Array.from(tickerSharesMap.keys()).sort();
     if (tickers.length === 0) return;
 
+    setSimStartDate(startDate);
+    setSimEndDate(endDate);
     setRunning(true);
     setProgress({ done: 0, total: tickers.length });
     setResults(tickers.map(ticker => ({
@@ -259,6 +263,8 @@ export default function BuyAndHoldModal({ onClose }: Props) {
     if (doneResults.length === 0) return [];
 
     const allDates = Array.from(new Set(doneResults.flatMap(r => r.curve.map(p => p.date)))).sort();
+    const selectedCash = cashPositions.filter(cp => cp.id && selectedCashIds.includes(cp.id));
+    const startMs = simStartDate ? new Date(simStartDate).getTime() : 0;
 
     return allDates.map(date => {
       let total = 0;
@@ -270,13 +276,25 @@ export default function BuyAndHoldModal({ onClose }: Props) {
         }
         total += eq;
       }
+      if (simStartDate && selectedCash.length > 0) {
+        const daysElapsed = (new Date(date).getTime() - startMs) / (1000 * 60 * 60 * 24);
+        for (const cp of selectedCash) {
+          total += cp.principal + cp.principal * (cp.annualYieldPct / 100) * (daysElapsed / 365);
+        }
+      }
       return { date, equity: total };
     });
-  }, [results]);
+  }, [results, cashPositions, selectedCashIds, simStartDate]);
 
   const doneResults = results.filter(r => r.status === 'done');
-  const totalDollarPnl = doneResults.reduce((s, r) => s + r.dollarPnl, 0);
-  const totalStartingEquity = doneResults.reduce((s, r) => s + r.startingEquity, 0);
+  const selectedCash = cashPositions.filter(cp => cp.id && selectedCashIds.includes(cp.id));
+  const simDays = simStartDate && simEndDate
+    ? (new Date(simEndDate).getTime() - new Date(simStartDate).getTime()) / (1000 * 60 * 60 * 24)
+    : 0;
+  const cashPrincipal = selectedCash.reduce((s, cp) => s + cp.principal, 0);
+  const cashInterest = selectedCash.reduce((s, cp) => s + cp.principal * (cp.annualYieldPct / 100) * (simDays / 365), 0);
+  const totalDollarPnl = doneResults.reduce((s, r) => s + r.dollarPnl, 0) + cashInterest;
+  const totalStartingEquity = doneResults.reduce((s, r) => s + r.startingEquity, 0) + cashPrincipal;
   const totalReturnPct = totalStartingEquity > 0 ? totalDollarPnl / totalStartingEquity * 100 : 0;
   const combinedStartingEquity = totalStartingEquity;
 
@@ -435,6 +453,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                       <th className="px-3 py-2 font-semibold text-right">Start Price</th>
                       <th className="px-3 py-2 font-semibold text-right">End Price</th>
                       <th className="px-3 py-2 font-semibold text-right">Return</th>
+                      {includeDividends && <th className="px-3 py-2 font-semibold text-right">Dividends</th>}
                       <th className="px-3 py-2 font-semibold text-right">P&amp;L</th>
                       <th className="px-3 py-2 font-semibold text-right">Final Value</th>
                     </tr>
@@ -461,6 +480,13 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                         <td className={`px-3 py-2 text-right font-mono ${r.status === 'done' ? (r.tickerReturn >= 0 ? 'text-green-400' : 'text-red-400') : 'text-slate-500'}`}>
                           {r.status === 'done' ? `${r.tickerReturn >= 0 ? '+' : ''}${r.tickerReturn.toFixed(2)}%` : '—'}
                         </td>
+                        {includeDividends && (
+                          <td className="px-3 py-2 text-right font-mono text-green-400">
+                            {r.status === 'done' && (r.dividendIncome ?? 0) > 0
+                              ? `+${(r.dividendIncome!).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}`
+                              : <span className="text-slate-500">—</span>}
+                          </td>
+                        )}
                         <td className={`px-3 py-2 text-right font-mono ${r.status === 'done' ? (r.dollarPnl >= 0 ? 'text-green-400' : 'text-red-400') : 'text-slate-500'}`}>
                           {r.status === 'done'
                             ? `${r.dollarPnl >= 0 ? '+' : ''}${r.dollarPnl.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}`
@@ -473,6 +499,32 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                         </td>
                       </tr>
                     ))}
+                    {selectedCash.map((cp, i) => {
+                      const interest = cp.principal * (cp.annualYieldPct / 100) * (simDays / 365);
+                      const periodReturnPct = simDays > 0 ? (cp.annualYieldPct / 100) * (simDays / 365) * 100 : 0;
+                      const finalValue = cp.principal + interest;
+                      const rowClass = (results.length + i) % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/60';
+                      return (
+                        <tr key={cp.id} className={`border-b border-slate-700/50 ${rowClass}`}>
+                          <td className="px-3 py-2 font-semibold text-sky-300">{cp.label}</td>
+                          <td className="px-3 py-2 text-right font-mono text-slate-300">
+                            {cp.principal.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono text-slate-300">{cp.annualYieldPct}%</td>
+                          <td className="px-3 py-2 text-right font-mono text-slate-500">—</td>
+                          <td className="px-3 py-2 text-right font-mono text-green-400">
+                            +{periodReturnPct.toFixed(2)}%
+                          </td>
+                          {includeDividends && <td className="px-3 py-2 text-right font-mono text-slate-500">—</td>}
+                          <td className="px-3 py-2 text-right font-mono text-green-400">
+                            +{interest.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                          </td>
+                          <td className="px-3 py-2 text-right font-mono text-green-400">
+                            {finalValue.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                          </td>
+                        </tr>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
