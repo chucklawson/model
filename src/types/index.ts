@@ -138,6 +138,7 @@ export interface CashPosition {
   label: string;
   principal: number;
   annualYieldPct: number;
+  endDate?: string;
   portfolios: string[];
   createdAt?: string;
   updatedAt?: string;

@@ -29,7 +29,7 @@ interface Props {
   onToggleDividends: () => void;
 }
 
-const emptyForm = { type: 'TREASURY' as const, label: '', principal: '', annualYieldPct: '' };
+const emptyForm = { type: 'TREASURY' as const, label: '', principal: '', annualYieldPct: '', endDate: '' };
 
 export default function BuyAndHoldConfigPanel({
   portfolios,
@@ -66,7 +66,14 @@ export default function BuyAndHoldConfigPanel({
     const principal = parseFloat(form.principal);
     const annualYieldPct = parseFloat(form.annualYieldPct);
     if (!form.label.trim() || isNaN(principal) || isNaN(annualYieldPct)) return;
-    onCreateCash({ type: form.type, label: form.label.trim(), principal, annualYieldPct, portfolios: [] });
+    onCreateCash({
+      type: form.type,
+      label: form.label.trim(),
+      principal,
+      annualYieldPct,
+      endDate: form.endDate || undefined,
+      portfolios: [],
+    });
     setForm(emptyForm);
     setShowAddForm(false);
   }
@@ -184,6 +191,15 @@ export default function BuyAndHoldConfigPanel({
                 value={form.annualYieldPct}
                 onChange={e => setForm(f => ({ ...f, annualYieldPct: e.target.value }))}
                 className="w-full border border-slate-500 rounded px-2 py-1 text-xs bg-slate-600 text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-sky-400"
+              />
+            </div>
+            <div>
+              <label className={labelCls}>Maturity / End Date (optional)</label>
+              <input
+                type="date"
+                value={form.endDate}
+                onChange={e => setForm(f => ({ ...f, endDate: e.target.value }))}
+                className="w-full border border-slate-500 rounded px-2 py-1 text-xs bg-slate-600 text-white focus:outline-none focus:ring-2 focus:ring-sky-400"
               />
             </div>
             <div className="flex gap-1.5 mt-0.5">

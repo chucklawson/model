@@ -445,6 +445,13 @@
               "isRequired": true,
               "attributes": []
             },
+            "endDate": {
+              "name": "endDate",
+              "isArray": false,
+              "type": "AWSDate",
+              "isRequired": false,
+              "attributes": []
+            },
             "portfolios": {
               "name": "portfolios",
               "isArray": true,

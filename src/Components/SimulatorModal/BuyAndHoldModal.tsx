@@ -98,6 +98,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
             label: item.label,
             principal: item.principal,
             annualYieldPct: item.annualYieldPct,
+            endDate: item.endDate ?? undefined,
             portfolios: (item.portfolios ?? []).filter((p: string | null): p is string => p !== null),
             createdAt: item.createdAt ?? undefined,
             updatedAt: item.updatedAt ?? undefined,
@@ -277,8 +278,9 @@ export default function BuyAndHoldModal({ onClose }: Props) {
         total += eq;
       }
       if (simStartDate && selectedCash.length > 0) {
-        const daysElapsed = (new Date(date).getTime() - startMs) / (1000 * 60 * 60 * 24);
         for (const cp of selectedCash) {
+          const effectiveDate = cp.endDate && date > cp.endDate ? cp.endDate : date;
+          const daysElapsed = (new Date(effectiveDate).getTime() - startMs) / (1000 * 60 * 60 * 24);
           total += cp.principal + cp.principal * (cp.annualYieldPct / 100) * (daysElapsed / 365);
         }
       }
@@ -292,7 +294,13 @@ export default function BuyAndHoldModal({ onClose }: Props) {
     ? (new Date(simEndDate).getTime() - new Date(simStartDate).getTime()) / (1000 * 60 * 60 * 24)
     : 0;
   const cashPrincipal = selectedCash.reduce((s, cp) => s + cp.principal, 0);
-  const cashInterest = selectedCash.reduce((s, cp) => s + cp.principal * (cp.annualYieldPct / 100) * (simDays / 365), 0);
+  const cashInterest = selectedCash.reduce((s, cp) => {
+    const effectiveEnd = cp.endDate && simEndDate && cp.endDate < simEndDate ? cp.endDate : simEndDate;
+    const days = simStartDate && effectiveEnd
+      ? (new Date(effectiveEnd).getTime() - new Date(simStartDate).getTime()) / (1000 * 60 * 60 * 24)
+      : simDays;
+    return s + cp.principal * (cp.annualYieldPct / 100) * (days / 365);
+  }, 0);
   const totalDollarPnl = doneResults.reduce((s, r) => s + r.dollarPnl, 0) + cashInterest;
   const totalStartingEquity = doneResults.reduce((s, r) => s + r.startingEquity, 0) + cashPrincipal;
   const totalReturnPct = totalStartingEquity > 0 ? totalDollarPnl / totalStartingEquity * 100 : 0;
@@ -500,8 +508,12 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                       </tr>
                     ))}
                     {selectedCash.map((cp, i) => {
-                      const interest = cp.principal * (cp.annualYieldPct / 100) * (simDays / 365);
-                      const periodReturnPct = simDays > 0 ? (cp.annualYieldPct / 100) * (simDays / 365) * 100 : 0;
+                      const effectiveEnd = cp.endDate && simEndDate && cp.endDate < simEndDate ? cp.endDate : simEndDate;
+                      const effectiveDays = simStartDate && effectiveEnd
+                        ? (new Date(effectiveEnd).getTime() - new Date(simStartDate).getTime()) / (1000 * 60 * 60 * 24)
+                        : simDays;
+                      const interest = cp.principal * (cp.annualYieldPct / 100) * (effectiveDays / 365);
+                      const periodReturnPct = effectiveDays > 0 ? (cp.annualYieldPct / 100) * (effectiveDays / 365) * 100 : 0;
                       const finalValue = cp.principal + interest;
                       const rowClass = (results.length + i) % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/60';
                       return (

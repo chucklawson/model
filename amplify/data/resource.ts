@@ -54,6 +54,7 @@ const schema = a.schema({
       label: a.string().required(),
       principal: a.float().required(),
       annualYieldPct: a.float().required(),
+      endDate: a.date(),
       portfolios: a.string().array(),
     })
     .authorization((allow) => [allow.owner()]),
