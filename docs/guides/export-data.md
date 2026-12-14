@@ -129,6 +129,40 @@ Moving to another system:
 - Bar chart of top positions
 - Line chart of cost basis over time
 
+## Buy & Hold Portfolio Weights Export
+
+The Buy & Hold tool in the **Engines** tab generates a separate CSV file — `buy-and-hold-weights.csv` — that shows each holding's allocation weight as a percentage of your total portfolio.
+
+### How to Export
+
+1. Open **Engines** → **Buy & Hold → Launch Tool**
+2. Select portfolios, configure dates, and click **Run Buy & Hold**
+3. Once results appear, set the **Weight Date** in the header (defaults to today)
+4. Click **Export CSV**
+
+The tool fetches the most recent closing price for each ticker at or before the Weight Date (looking back up to 10 days for weekends/holidays), then downloads the file.
+
+### File Format
+
+| Column | Description |
+|--------|-------------|
+| **Ticker** | Ticker symbol, Treasury/MM label, or "Dividends" |
+| **Weight** | Allocation as a percentage of total portfolio value |
+
+Rows appear in this order: equity tickers (alphabetical), then any selected Treasury/Money Market positions, then a Dividends row if dividend income was enabled and > 0.
+
+### Weight Date
+
+Changing the Weight Date lets you see historical allocation snapshots. For example, set it to year-end dates to track how your allocation has shifted over time.
+
+### Use Cases
+
+- **Rebalancing** — identify positions that have drifted from target weights
+- **Advisor reporting** — share a clean allocation breakdown
+- **Historical comparison** — compare allocations at different dates by running multiple exports
+
+---
+
 ## Re-importing Exported Data
 
 You can import an exported file back into the app:

@@ -29,7 +29,9 @@ interface Props {
   onToggleDividends: () => void;
 }
 
-const emptyForm = { type: 'TREASURY' as const, label: '', principal: '', annualYieldPct: '', endDate: '' };
+const emptyForm: { type: 'TREASURY' | 'MONEY_MARKET'; label: string; principal: string; annualYieldPct: string; endDate: string } = {
+  type: 'TREASURY', label: '', principal: '', annualYieldPct: '', endDate: '',
+};
 
 export default function BuyAndHoldConfigPanel({
   portfolios,

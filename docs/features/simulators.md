@@ -6,15 +6,22 @@ The Simulators page lets you back-test a trading strategy on historical price da
 
 ## Navigating to Simulators
 
-Click the **Engines** tab in the top navigation bar. You will land on the simulator selection page, which shows five cards:
+Click the **Engines** tab in the top navigation bar (immediately after Portfolios). You will land on the simulator selection page, which shows twelve cards:
 
 | Card | Type | Description |
 |------|------|-------------|
+| **Buy & Hold** | Portfolio tool | Measure buy-and-hold return for every ticker in selected portfolios; supports treasuries, money market, and dividend income |
 | **Short Mean Reversion** | Single-ticker simulator | Back-test the short-side Bollinger Band mean reversion strategy |
 | **Long Mean Reversion** | Single-ticker simulator | Back-test the long-side Bollinger Band mean reversion strategy |
-| **EMA Long Trend** | Single-ticker simulator | Back-test a trend-following strategy driven by EMA slope |
+| **EMA Long Trend** | Single-ticker simulator | Back-test a trend-following long strategy driven by EMA slope |
+| **EMA Short Trend** | Single-ticker simulator | Back-test a trend-following short strategy driven by EMA slope |
+| **EMA Long/Short** | Single-ticker simulator | Always-in strategy that flips long↔short on EMA slope reversals |
 | **Batch Short Optimizer** | Multi-ticker optimizer | Run the short reversion optimizer across all tickers in selected portfolios |
 | **Batch EMA Long Optimizer** | Multi-ticker optimizer | Run the EMA Long period optimizer across all tickers in selected portfolios |
+| **Batch EMA Short Optimizer** | Multi-ticker optimizer | Run the EMA Short period optimizer across all tickers in selected portfolios |
+| **Batch EMA Long/Short Optimizer** | Multi-ticker optimizer | Run the EMA Long/Short period optimizer across all tickers in selected portfolios |
+| **Deep Regression** | Single-ticker simulator | Walk-forward EMA optimization — no look-ahead bias |
+| **Batch Deep Regression** | Multi-ticker optimizer | Run walk-forward EMA optimization across all tickers in selected portfolios |
 
 Click **Launch** on any card to open the full-screen simulator or optimizer overlay.
 
@@ -160,7 +167,7 @@ Runs the short mean reversion optimizer across every ticker in one or more of yo
 
 ### How It Works
 
-1. **Select portfolios** — check one or more portfolios in the left panel. The optimizer collects every unique ticker across all selected portfolios. By default, **General**, **Reserve**, **Rollover**, and **Roth-Jpm** are pre-selected.
+1. **Select portfolios** — check one or more portfolios in the left panel. The optimizer collects every unique ticker across all selected portfolios. By default, **General**, **Reserve**, **Rollover**, and **Roth-JPM** are pre-selected.
 2. **Configure parameters** — set the same parameters as the single-ticker Short simulator (risk per trade, slippage, commission, borrow rate, start/end date, indicator periods, and filter thresholds).
 3. **Click Run** — the optimizer processes each ticker sequentially. Progress is shown with a progress bar and "X / Y tickers complete" counter.
 
@@ -218,7 +225,7 @@ For each ticker, the optimizer:
 
 ### Configuration
 
-Same portfolio selection and parameter controls as the Batch Short Optimizer. By default **General**, **Reserve**, **Rollover**, and **Roth-Jpm** are pre-selected. Start date defaults to 2 years before today; end date defaults to today — matching the Auto-Fit logic on the Portfolios page.
+Same portfolio selection and parameter controls as the Batch Short Optimizer. By default **General**, **Reserve**, **Rollover**, and **Roth-JPM** are pre-selected. Start date defaults to 2 years before today; end date defaults to today — matching the Auto-Fit logic on the Portfolios page.
 
 ### Results Table
 
@@ -238,6 +245,299 @@ Same portfolio selection and parameter controls as the Batch Short Optimizer. By
 ### Portfolio Summary
 
 Same as Batch Short: the header shows total Portfolio Net P&L and % return once all tickers complete.
+
+---
+
+## EMA Short Trend Simulator
+
+This simulator implements a trend-following short strategy — the mirror of EMA Long Trend. It enters a short position when the EMA slope turns sufficiently negative and covers when that negative momentum fades.
+
+**Core idea:** When the EMA slope drops below the sell threshold (default −0.5), a downtrend with meaningful momentum is confirmed and a short is entered. The position is covered when the slope recovers to or above the buy threshold (default +0.5).
+
+### EMA Short Trend — Strategy Rules Summary
+
+| Rule | Detail |
+|------|--------|
+| **Entry signal** | EMA slope ≤ sellSlope threshold |
+| **Entry execution** | Short at next bar's open + slippage |
+| **Exit signal** | EMA slope ≥ buySlope threshold |
+| **Exit execution** | Cover at next bar's open + slippage |
+| **Stop loss** | `entry + stopAtrMult × ATR` (stop above entry) |
+| **Stop trigger** | bar's **high** ≥ stop (intra-bar) or bar opens above stop (gap) |
+| **Time stop** | `barsHeld ≥ timeStopBars` → queue exit at next open |
+| **End of test** | Open short closed at final bar's close |
+| **Dividends** | Charged as cost (deducted from P&L) |
+| **Borrow cost** | Accrues daily at annual rate / 252 |
+
+The inputs panel, playback controls, indicator charts, decision log, and trade table are identical to EMA Long Trend. See [EMA Long Trend Simulator](#ema-long-trend-simulator) for full detail on those panels.
+
+---
+
+## EMA Long/Short Simulator
+
+This simulator keeps you always in a position — either long or short. It enters long on a BUY signal (EMA slope ≥ buySlope) and immediately flips to short when a SELL signal fires (EMA slope ≤ sellSlope). There is no flat/idle period between trades; each exit is simultaneously the other side's entry.
+
+### EMA Long/Short — Strategy Rules Summary
+
+| Rule | Detail |
+|------|--------|
+| **Long entry** | EMA slope ≥ buySlope; buy at next open |
+| **Short entry** | EMA slope ≤ sellSlope; short at next open |
+| **Flip long → short** | Cover long and enter short at same open |
+| **Flip short → long** | Cover short and enter long at same open |
+| **Stop loss** | `entry ± stopAtrMult × ATR`; closes position only — does **not** immediately open the reverse |
+| **After a stop** | Returns to Idle; waits for next BUY or SELL signal to re-enter |
+| **Time stop** | Same as single-direction simulators |
+| **HOLD** | When slope is between thresholds, any open position is held; no new entry from idle |
+
+The BUY / SELL / HOLD badge on the results bar reflects the current EMA slope relative to both thresholds.
+
+---
+
+## Batch EMA Short Optimizer
+
+Runs the EMA Short period optimizer (sweep 2–225, step 1) across every ticker in one or more of your portfolios, finding each ticker's best EMA period for the short-side strategy and reporting the current signal.
+
+### How It Works
+
+For each ticker, the optimizer:
+1. Fetches ~210 days of warm-up data before the start date
+2. Runs the full period sweep (2–225, step 1) with the configured parameters
+3. Selects the best-performing EMA period by total net P&L
+4. Runs a full simulation with that best period
+5. Computes the current SHORT / COVER / HOLD signal from the final bar's EMA slope
+
+### Results Table
+
+| Column | Description |
+|--------|-------------|
+| **Ticker** | Ticker symbol |
+| **Signal** | SHORT / COVER / HOLD badge |
+| **Best EMA** | The EMA period that produced the highest net P&L |
+| **Trades** | Number of completed trades using the best period |
+| **Win Rate** | Percentage of winning trades |
+| **Avg P&L** | Average net P&L per trade |
+| **Total P&L** | Cumulative net P&L with percentage return |
+| **Max DD** | Maximum drawdown in dollars |
+| **Equity** | Final account equity (starting from $10,000) |
+| **Ticker Ret** | The ticker's raw buy-and-hold return over the period |
+
+---
+
+## Batch EMA Long/Short Optimizer
+
+Runs the EMA Long/Short period optimizer (sweep 2–225, step 1) across every ticker in selected portfolios, finding each ticker's best always-in EMA period.
+
+### How It Works
+
+Same as Batch EMA Long Optimizer but uses the Long/Short (always-in) strategy on each sweep pass. The best period maximizes net P&L across both long and short legs combined.
+
+### Results Table
+
+| Column | Description |
+|--------|-------------|
+| **Ticker** | Ticker symbol |
+| **Signal** | LONG / SHORT / HOLD badge based on final bar's EMA slope |
+| **Best EMA** | The EMA period with highest combined long/short net P&L |
+| **Trades** | Number of completed trades using the best period |
+| **Win Rate** | Percentage of winning trades |
+| **Avg P&L** | Average net P&L per trade |
+| **Total P&L** | Cumulative net P&L with percentage return |
+| **Max DD** | Maximum drawdown in dollars |
+| **Equity** | Final account equity (starting from $10,000) |
+| **Ticker Ret** | The ticker's raw buy-and-hold return over the period |
+
+---
+
+## Deep Regression Simulator
+
+Deep Regression is a walk-forward EMA optimization simulation. It eliminates look-ahead bias by ensuring that every trading day's EMA period is chosen using **only past data**.
+
+### How It Works
+
+For each trading day in the simulation range:
+1. The optimizer sweeps EMA periods 2–225 on all history **up to and including that day**
+2. The best period for that day is recorded
+3. The strategy's signal for that day is computed using that day's optimal period
+
+The final simulation then plays back using each day's historically-optimal period, showing what returns you would have achieved if you had been running the EMA optimizer and acting on its recommendation every single day.
+
+### What Makes It Different
+
+| Feature | Standard EMA Simulator | Deep Regression |
+|---------|------------------------|-----------------|
+| EMA period | Fixed throughout | Changes daily based on walk-forward optimization |
+| Look-ahead | None | None — each day only uses past data |
+| Computation | Fast (single run) | Slow (full sweep × number of days) |
+| Use case | Test a specific period | Model real daily usage of the EMA optimizer |
+
+### Results
+
+- **Day-by-day optimal period chart** — shows how the best EMA period shifts over time
+- **Equity curve, trade table, decision log** — same as EMA Long Trend Simulator
+- **Modal period** — the most frequently selected EMA period across all days (shown in the summary stats)
+
+---
+
+## Batch Deep Regression
+
+Runs the Deep Regression walk-forward optimization across every ticker in one or more of your portfolios.
+
+### How It Works
+
+For each ticker, runs the full Deep Regression — sweeping 2–225 EMA periods at every date in the simulation window. Reports the modal period (the period selected most often across all rolling windows) and the resulting simulation statistics.
+
+### Results Table
+
+| Column | Description |
+|--------|-------------|
+| **Ticker** | Ticker symbol |
+| **Signal** | BUY / SELL / HOLD badge using the modal period at the final bar |
+| **Modal EMA** | The EMA period most frequently selected by the walk-forward optimizer |
+| **Trades** | Number of completed trades using the modal period |
+| **Win Rate** | Percentage of winning trades |
+| **Avg P&L** | Average net P&L per trade |
+| **Total P&L** | Cumulative net P&L with percentage return |
+| **Max DD** | Maximum drawdown in dollars |
+| **Equity** | Final account equity (starting from $10,000) |
+| **Ticker Ret** | The ticker's raw buy-and-hold return over the period |
+
+---
+
+## Buy & Hold
+
+The Buy & Hold tool measures the buy-and-hold return for every ticker across your selected portfolios over a chosen date range. Unlike the strategy simulators, it does not apply any buy/sell signals — it simply measures what would have happened if you had held your positions from the start date to the end date.
+
+It also supports fixed-income positions (Treasuries, Money Market) and dividend income, so you can model your complete portfolio including cash-equivalent holdings.
+
+### Opening Buy & Hold
+
+Click **Launch Tool** on the Buy & Hold card. The modal opens full-screen with the configuration panel on the left and results on the right.
+
+---
+
+### Configuration Panel
+
+#### Portfolios
+
+Check one or more portfolios to include. The tool collects every unique ticker across all checked portfolios, summing shares from multiple lots. If the same ticker appears in multiple portfolios, its shares are combined into a single row. By default **General**, **Reserve**, **Rollover**, and **Roth-JPM** are pre-selected.
+
+#### Fixed Income / Cash
+
+This section manages Treasury and Money Market positions saved to your account. These positions persist across sessions.
+
+**Adding a position:**
+
+Click the **+** icon to expand the add form:
+
+| Field | Description |
+|-------|-------------|
+| **Type** | Treasury or Money Market |
+| **Label** | Display name (e.g. "10Y Treasury", "Fidelity MM") |
+| **Principal ($)** | Dollar amount invested |
+| **Annual Yield (%)** | Annual interest rate (e.g. 4.5) |
+| **Maturity / End Date** | Optional. If set, interest stops accruing after this date — useful for Treasuries with a fixed maturity. Leave blank for open-ended positions like Money Market. |
+
+Click **Save** to store the position. It will appear in the list and persist when you close and reopen the modal.
+
+Each saved position has a checkbox (checked by default) to include or exclude it from the current run, and a trash icon to delete it permanently.
+
+#### Date Range
+
+**Start Date** and **End Date** define the simulation period. Both default to a 2-year window ending today.
+
+#### Position Basis
+
+| Option | Description |
+|--------|-------------|
+| **Use actual share counts** (default) | Uses the real share quantities from your lots. Each ticker's starting value = shares × first open price in the date range. |
+| **Fixed $ per ticker** | Allocates the same dollar amount to every ticker at the start of the period (default $10,000). Useful for normalized comparisons regardless of actual holdings. |
+
+#### Include Dividend Income
+
+Checked by default. When enabled, the tool fetches actual dividend payment history from the FMP API for each ticker over the simulation period and shows the cash income received in a **Dividends** column in the results table.
+
+**Note on dividends and returns:** The equity curve and P&L figures use split- and dividend-adjusted prices, which already reflect total return including dividends. The Dividends column shows the actual cash payments received — it is informational and not added again to the chart.
+
+---
+
+### Running the Simulation
+
+Click **Run Buy & Hold**. The tool:
+
+1. Fetches historical price data for each ticker
+2. Computes starting equity, final equity, return %, and P&L per ticker
+3. If dividend income is enabled, fetches dividend history for each ticker
+4. Displays results in the table and equity curve
+
+A progress bar and counter track completion. Results appear ticker by ticker as they complete.
+
+---
+
+### Results
+
+#### Portfolio Return (Header)
+
+Shows the combined dollar P&L and percentage return across all completed tickers and any selected fixed-income positions, displayed in the header bar once results are ready.
+
+#### Equity Curve
+
+The chart at the top of the results area shows combined portfolio value over time:
+
+- **Ticker equity**: summed daily close value across all tickers (using adjusted prices)
+- **Treasury / Money Market**: linear accrual added to the curve. Each position grows as `principal + principal × (yield/100) × (daysElapsed/365)`. If a maturity date is set, the curve flattens to the matured value after that date.
+
+#### Results Table
+
+Each row represents one instrument:
+
+**Ticker rows:**
+
+| Column | Description |
+|--------|-------------|
+| **Ticker** | Ticker symbol |
+| **Shares** | Number of shares held (or computed from fixed value) |
+| **Start Price** | Adjusted open price at the first bar in the date range |
+| **End Price** | Adjusted close price at the last bar in the date range |
+| **Return** | Percentage return over the period |
+| **Dividends** | Cash dividend income received (only shown when Include Dividend Income is checked) |
+| **P&L** | Dollar profit or loss |
+| **Final Value** | Ending portfolio value for this ticker |
+
+**Treasury / Money Market rows** (shown at the bottom, highlighted in blue):
+
+| Column | Description |
+|--------|-------------|
+| **Name** | Position label |
+| **Shares** | Principal amount |
+| **Start Price** | Annual yield % |
+| **Return** | Interest earned as a % of principal over the simulation period |
+| **P&L** | Dollar interest earned (capped at maturity date if set) |
+| **Final Value** | Principal + interest earned |
+
+---
+
+### Export CSV — Portfolio Weights
+
+After a simulation completes, the header shows a **Weight Date** picker and an **Export CSV** button.
+
+**Weight Date** defaults to today. The export fetches the most recent closing price for each ticker at or before that date (looking back up to 10 days to handle weekends and holidays) and uses those prices to calculate current allocation weights. You can change the date to see historical weights.
+
+**What is exported:**
+
+The downloaded file `buy-and-hold-weights.csv` contains:
+
+| Row | Weight Calculation |
+|-----|-------------------|
+| Each ticker | `(shares × price on weight date) / total portfolio value` |
+| Each selected Treasury / MM position | `principal / total portfolio value` |
+| Dividends (if enabled and > 0) | `total dividend income / total portfolio value` |
+
+Total portfolio value = sum of all equity market values + sum of all selected cash position principals.
+
+**Using the export:**
+
+Open the file in Excel or Google Sheets to see your current portfolio allocation as percentages. Use it to identify overweight positions, check drift from target allocations, or share with an advisor.
 
 ---
 
