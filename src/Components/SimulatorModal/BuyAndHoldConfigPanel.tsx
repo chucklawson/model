@@ -64,6 +64,20 @@ export default function BuyAndHoldConfigPanel({
     onRun(startDate, endDate, fixedNum);
   }
 
+  function handleSetYTD() {
+    const today = new Date();
+    setStartDate(`${today.getFullYear()}-01-01`);
+    setEndDate(today.toISOString().slice(0, 10));
+  }
+
+  function handleSetLast12() {
+    const end = new Date();
+    const start = new Date();
+    start.setFullYear(start.getFullYear() - 1);
+    setStartDate(start.toISOString().slice(0, 10));
+    setEndDate(end.toISOString().slice(0, 10));
+  }
+
   function handleSaveCash() {
     const principal = parseFloat(form.principal);
     const annualYieldPct = parseFloat(form.annualYieldPct);
@@ -224,6 +238,20 @@ export default function BuyAndHoldConfigPanel({
 
       {/* Dates */}
       <div className="border-t border-slate-600 pt-2 flex flex-col gap-1.5">
+        <div className="flex gap-1.5">
+          <button
+            onClick={handleSetYTD}
+            className="flex-1 px-2 py-1 bg-slate-700 hover:bg-sky-700 text-xs font-semibold text-slate-300 hover:text-white rounded transition-colors"
+          >
+            YTD
+          </button>
+          <button
+            onClick={handleSetLast12}
+            className="flex-1 px-2 py-1 bg-slate-700 hover:bg-sky-700 text-xs font-semibold text-slate-300 hover:text-white rounded transition-colors"
+          >
+            Last 12 Months
+          </button>
+        </div>
         <div>
           <label className={labelCls}>Start Date</label>
           <input type="date" className={inputCls} value={startDate} onChange={e => setStartDate(e.target.value)} />
