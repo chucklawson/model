@@ -1,5 +1,5 @@
 
-import { memo, useMemo } from 'react';
+import { Fragment, memo, useMemo } from 'react';
 import {
     ComposedChart,
     Line,
@@ -170,7 +170,7 @@ const InvestmentComposedChar = (props:InvestmentComposedChartProps) => {
 
                 {/* Purchase indicators */}
                 {props.showPurchases && purchaseIndicators.map((indicator, index) => (
-                    <React.Fragment key={`purchase-${indicator.date}-${index}`}>
+                    <Fragment key={`purchase-${indicator.date}-${index}`}>
                         {/* Vertical line to highlight purchase date */}
                         <ReferenceLine
                             x={indicator.date}
@@ -201,7 +201,7 @@ const InvestmentComposedChar = (props:InvestmentComposedChartProps) => {
                                 fontWeight: 'bold',
                             }}
                         />
-                    </React.Fragment>
+                    </Fragment>
                 ))}
           </ComposedChart>
         </div>
