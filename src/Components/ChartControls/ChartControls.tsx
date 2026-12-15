@@ -143,7 +143,7 @@ const ChartControls = (props: ChartControlsProps) => {
           <span className={`ml-2 px-2 py-0.5 text-xs font-bold rounded-full bg-red-500 text-white${props.emaRecommendationFlash ? ' animate-pulse' : ''}`}>SELL</span>
         )}
         {props.emaRecommendation === 'hold' && (
-          <span className='ml-2 px-2 py-0.5 text-xs font-bold rounded-full bg-amber-500 text-white'>HOLD</span>
+          <span className='ml-2 px-2 py-0.5 text-xs font-bold rounded-full text-white' style={{ backgroundColor: '#b0a898' }}>HOLD</span>
         )}
       </div>
     </div>

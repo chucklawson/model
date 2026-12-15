@@ -122,7 +122,7 @@ const InvestmentComposedChar = (props:InvestmentComposedChartProps) => {
                 {props.showEmaSignal && (
                     <>
                         <Line type="monotone" dataKey="emaBuy"  name={`EMA-${props.emaPeriod ?? 10} Buy`}  strokeWidth={props.lineWidth} stroke="#22c55e" connectNulls={false} />
-                        <Line type="monotone" dataKey="emaHold" name={`EMA-${props.emaPeriod ?? 10} Hold`} strokeWidth={props.lineWidth} stroke="#f97316" connectNulls={false} />
+                        <Line type="monotone" dataKey="emaHold" name={`EMA-${props.emaPeriod ?? 10} Hold`} strokeWidth={props.lineWidth} stroke="#b0a898" connectNulls={false} />
                         <Line type="monotone" dataKey="emaSell" name={`EMA-${props.emaPeriod ?? 10} Sell`} strokeWidth={props.lineWidth} stroke="#ef4444" connectNulls={false} />
                         {props.emaFlash && (
                             <Line
@@ -130,7 +130,7 @@ const InvestmentComposedChar = (props:InvestmentComposedChartProps) => {
                                 type="monotone"
                                 dataKey="emaFlashValue"
                                 strokeWidth={props.lineWidth + 1}
-                                stroke={props.emaSignal === 'buy' ? '#22c55e' : props.emaSignal === 'sell' ? '#ef4444' : '#f97316'}
+                                stroke={props.emaSignal === 'buy' ? '#22c55e' : props.emaSignal === 'sell' ? '#ef4444' : '#b0a898'}
                                 dot={false}
                                 connectNulls={false}
                                 legendType="none"
