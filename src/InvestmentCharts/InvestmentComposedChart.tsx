@@ -1,5 +1,5 @@
 
-import React, { memo, useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import {
     ComposedChart,
     Line,
@@ -14,6 +14,7 @@ import {
   } from 'recharts';
 import StandardChartData from "../Lib/ChartData/StandardChartData.ts";
 import type { GroupedPurchase } from '../utils/purchaseIndicators';
+import { computeEmaSignalData } from '../utils/emaSignalColors';
 import { matchPurchasesWithChartData } from '../utils/purchaseIndicators';
 import type { AllTimeIndicator } from '../utils/allTimeHighLow';
 
@@ -59,8 +60,23 @@ interface InvestmentComposedChartProps{
   last12MoData?: AllTimeIndicator[],
   showLast12Mo?: boolean,
   emaPeriod?: number,
+  showEmaSignal?: boolean;
+  emaBuySlope?: number;
+  emaSellSlope?: number;
+  emaFlash?: boolean;
+  emaSignal?: 'buy' | 'sell' | 'hold' | null;
 }
 const InvestmentComposedChar = (props:InvestmentComposedChartProps) => {
+    const chartData = useMemo(() => {
+        if (!props.showEmaSignal) return props.data;
+        return computeEmaSignalData(props.data, {
+            buyThresh:  props.emaBuySlope  ?? 0.1,
+            sellThresh: props.emaSellSlope ?? -0.1,
+            emaSignal:  props.emaSignal,
+            emaFlash:   props.emaFlash,
+        });
+    }, [props.data, props.showEmaSignal, props.emaBuySlope, props.emaSellSlope, props.emaFlash, props.emaSignal]);
+
     // Match purchases with chart data
     const purchaseIndicators = useMemo(() => {
         if (!props.purchaseData || !props.showPurchases) return [];
@@ -76,7 +92,7 @@ const InvestmentComposedChar = (props:InvestmentComposedChartProps) => {
           <ComposedChart
             width={props.width}
             height={props.height}
-            data={props.data}
+            data={chartData}
             margin={props.margin}
             >
 
@@ -100,7 +116,28 @@ const InvestmentComposedChar = (props:InvestmentComposedChartProps) => {
                 <Area type="monotone" dataKey="dailyClosingPrice" stroke="#8884d8" strokeWidth={props.lineWidth} fillOpacity={1} fill="url(#colorGreenFill)"dot={true} />
            
                 <Line type="monotone" dataKey="simpleMovingAverage" strokeWidth={props.lineWidth} stroke="#095cb5" dot={false} />
-                <Line type="monotone" dataKey="expMovingAverage" name={`expMovingAverage-${props.emaPeriod ?? 10}`} strokeWidth={props.lineWidth} stroke="#b50909"  /> 
+                {!props.showEmaSignal && (
+                    <Line type="monotone" dataKey="expMovingAverage" name={`expMovingAverage-${props.emaPeriod ?? 10}`} strokeWidth={props.lineWidth} stroke="#b50909" />
+                )}
+                {props.showEmaSignal && (
+                    <>
+                        <Line type="monotone" dataKey="emaBuy"  name={`EMA-${props.emaPeriod ?? 10} Buy`}  strokeWidth={props.lineWidth} stroke="#22c55e" connectNulls={false} />
+                        <Line type="monotone" dataKey="emaHold" name={`EMA-${props.emaPeriod ?? 10} Hold`} strokeWidth={props.lineWidth} stroke="#f97316" connectNulls={false} />
+                        <Line type="monotone" dataKey="emaSell" name={`EMA-${props.emaPeriod ?? 10} Sell`} strokeWidth={props.lineWidth} stroke="#ef4444" connectNulls={false} />
+                        {props.emaFlash && (
+                            <Line
+                                className="animate-pulse"
+                                type="monotone"
+                                dataKey="emaFlashValue"
+                                strokeWidth={props.lineWidth + 1}
+                                stroke={props.emaSignal === 'buy' ? '#22c55e' : props.emaSignal === 'sell' ? '#ef4444' : '#f97316'}
+                                dot={false}
+                                connectNulls={false}
+                                legendType="none"
+                            />
+                        )}
+                    </>
+                )}
 
                 <Line type="monotone" dataKey="twoHundredDayMovingAverage" strokeWidth={props.lineWidth} stroke="#1FF7EA" dot={false} /> 
                 <Line type="monotone" dataKey="fiftyDayMovingAverage" strokeWidth={props.lineWidth} stroke="#F792C8" dot={false} /> 

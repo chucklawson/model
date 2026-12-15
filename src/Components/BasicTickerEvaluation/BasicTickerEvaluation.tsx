@@ -870,6 +870,9 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
                 obvChecked={obvChecked}
                 obvData={obvData}
                 emaPeriod={emaPeriod}
+                showEmaSignal={emaRecommendation !== null}
+                emaFlash={emaRecommendationFlash}
+                emaSignal={emaRecommendation}
             /> :
                 <div className="text-center text-gray-500 text-xl mt-10">
                     {showChart && dataFetched && graphData.length === 0 ? 'No data available for the selected date range' : ''}

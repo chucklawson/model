@@ -46,6 +46,9 @@ interface StockChartDisplayProps {
   obvChecked: boolean;
   obvData: OBVChartData[];
   emaPeriod: number;
+  showEmaSignal?: boolean;
+  emaFlash?: boolean;
+  emaSignal?: 'buy' | 'sell' | 'hold' | null;
 }
 
 const StockChartDisplay = (props: StockChartDisplayProps) => {
@@ -83,6 +86,9 @@ const StockChartDisplay = (props: StockChartDisplayProps) => {
           last12MoData={filteredLast12MoData}
           showLast12Mo={props.last12MoChecked}
           emaPeriod={props.emaPeriod}
+          showEmaSignal={props.showEmaSignal}
+          emaFlash={props.emaFlash}
+          emaSignal={props.emaSignal}
         />
       </div>
 
