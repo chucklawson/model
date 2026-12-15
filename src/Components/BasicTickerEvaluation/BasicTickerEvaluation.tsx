@@ -573,6 +573,7 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
     }, []);
 
     const [isOptimizingEma, setIsOptimizingEma] = React.useState(false);
+    const [emaOptYears, setEmaOptYears] = React.useState<number | 'ytd'>(1);
     const [emaRecommendation, setEmaRecommendation] = React.useState<'buy' | 'sell' | 'hold' | null>(null);
     const [emaRecommendationFlash, setEmaRecommendationFlash] = React.useState(false);
     const emaOptimizePendingRef = useRef(false);
@@ -582,8 +583,9 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
     const handleOptimizeEma = useCallback(() => {
         if (!tickerToGet) return;
         const optEnd = new Date();
-        const optStart = new Date();
-        optStart.setFullYear(optEnd.getFullYear() - 2);
+        const optStart = emaOptYears === 'ytd'
+            ? new Date(optEnd.getFullYear(), 0, 1)
+            : new Date(optEnd.getFullYear() - emaOptYears, optEnd.getMonth(), optEnd.getDate());
         const optStartDate = optStart.toISOString().slice(0, 10);
         const optEndDate = optEnd.toISOString().slice(0, 10);
         emaOptDatesRef.current = { startDate: optStartDate, endDate: optEndDate };
@@ -591,7 +593,7 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
         setIsOptimizingEma(true);
         setEmaRecommendation(null);
         fetchEmaOptData(tickerToGet, optStartDate, optEndDate);
-    }, [tickerToGet, fetchEmaOptData]);
+    }, [tickerToGet, fetchEmaOptData, emaOptYears]);
 
     useEffect(() => {
         if (!emaOptimizePendingRef.current) return;
@@ -809,6 +811,8 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
             onLast12MoChange={last12MoChangeHandler}
             emaPeriod={emaPeriod}
             onEmaPeriodChange={emaPeriodChangeHandler}
+            emaOptYears={emaOptYears}
+            onEmaOptYearsChange={setEmaOptYears}
             onOptimizeEma={handleOptimizeEma}
             isOptimizingEma={isOptimizingEma}
             emaRecommendation={emaRecommendation}

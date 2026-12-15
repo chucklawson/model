@@ -21,6 +21,8 @@ interface ChartControlsProps {
   onLast12MoChange: () => void;
   emaPeriod: number;
   onEmaPeriodChange: (value: number) => void;
+  emaOptYears: number | 'ytd';
+  onEmaOptYearsChange: (years: number | 'ytd') => void;
   onOptimizeEma: () => void;
   isOptimizingEma: boolean;
   emaRecommendation: 'buy' | 'sell' | 'hold' | null;
@@ -114,8 +116,10 @@ const ChartControls = (props: ChartControlsProps) => {
           />
           Purchase Indicators
         </label>
+      </div>
 
-        <label className='pl-4 pr-2'>
+      <div className='text-1xl text-gray-600 font-bold underline h-5 justify-start mt-6'>
+        <label className='pl-2 pr-2'>
           EMA Period:
           <input
             type="number"
@@ -127,11 +131,25 @@ const ChartControls = (props: ChartControlsProps) => {
           />
         </label>
 
+        <select
+          value={props.emaOptYears}
+          onChange={e => props.onEmaOptYearsChange(e.target.value === 'ytd' ? 'ytd' : Number(e.target.value))}
+          disabled={props.isOptimizingEma}
+          className='ml-2 border border-gray-400 rounded px-1 text-xs text-gray-600 disabled:opacity-50'
+          title="Lookback window for Auto-Fit"
+        >
+          <option value='ytd'>YTD</option>
+          <option value={1}>1 yr</option>
+          <option value={2}>2 yr</option>
+          <option value={3}>3 yr</option>
+          <option value={5}>5 yr</option>
+        </select>
+
         <button
           onClick={props.onOptimizeEma}
           disabled={props.isOptimizingEma}
           title="Find best EMA period (2–225) using EMA Long Trend optimizer"
-          className='ml-2 px-2 py-0.5 text-xs font-semibold rounded border border-gray-400 text-gray-600 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed'
+          className='ml-1 px-2 py-0.5 text-xs font-semibold rounded border border-gray-400 text-gray-600 hover:bg-gray-200 disabled:opacity-50 disabled:cursor-not-allowed'
         >
           {props.isOptimizingEma ? 'Fitting…' : 'Auto-Fit'}
         </button>
