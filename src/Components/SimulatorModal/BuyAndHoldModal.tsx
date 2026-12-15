@@ -138,6 +138,10 @@ export default function BuyAndHoldModal({ onClose }: Props) {
     await client.models.CashPosition.delete({ id });
   }, []);
 
+  const handleUpdateCash = useCallback(async (id: string, updates: Partial<Omit<CashPosition, 'id' | 'createdAt' | 'updatedAt' | 'owner'>>) => {
+    await client.models.CashPosition.update({ id, ...updates });
+  }, []);
+
   const handleRun = useCallback(async (startDate: string, endDate: string, fixedValuePerTicker: number | null) => {
     // Build ticker → total shares from all lots in selected portfolios
     const tickerSharesMap = new Map<string, number>();
@@ -423,6 +427,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
               onToggleCash={handleToggleCash}
               onCreateCash={handleCreateCash}
               onDeleteCash={handleDeleteCash}
+              onUpdateCash={handleUpdateCash}
               includeDividends={includeDividends}
               onToggleDividends={() => setIncludeDividends(v => !v)}
             />
