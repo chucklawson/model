@@ -40,8 +40,6 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   const [results, setResults] = useState<TickerResult[]>([]);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
-  const [weightDate, setWeightDate] = useState<string>(() => new Date().toISOString().slice(0, 10));
-  const [exporting, setExporting] = useState(false);
   const [cashPositions, setCashPositions] = useState<CashPosition[]>([]);
   const [selectedCashIds, setSelectedCashIds] = useState<string[]>([]);
   const [includeDividends, setIncludeDividends] = useState(true);
@@ -378,59 +376,81 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   const hasRun = simStartDate !== '';
   const showSummary = (doneResults.length > 0 || (selectedCash.length > 0 && hasRun)) && !running;
 
-  const handleExportCSV = useCallback(async () => {
-    setExporting(true);
-    try {
-      const fromDate = new Date(weightDate);
-      fromDate.setDate(fromDate.getDate() - 10);
-      const fromStr = fromDate.toISOString().slice(0, 10);
+  const handleExportCSV = useCallback(() => {
+    const csvTotalNetInvested = doneResults.reduce((s, r) => s + r.netInvested, 0);
+    const csvTotalProRated = doneResults.reduce((s, r) => s + r.startingEquity, 0);
 
-      // Fetch current market values for each equity ticker
-      const weightMap = new Map<string, number>();
-      for (const r of doneResults) {
-        try {
-          const resp = await callFmpApi<{ historical: HistoricalPriceFull_V3[] }>({
-            endpoint: `/api/v3/historical-price-full/${r.ticker}`,
-            queryParams: { from: fromStr, to: weightDate },
-          });
-          if (resp.historical && resp.historical.length > 0) {
-            weightMap.set(r.ticker, r.shares * resp.historical[0].close);
-          } else {
-            weightMap.set(r.ticker, r.startingEquity);
-          }
-        } catch {
-          weightMap.set(r.ticker, r.startingEquity);
-        }
-      }
+    const cashRows = cashPositions
+      .filter(cp => cp.id && selectedCashIds.includes(cp.id))
+      .map(cp => {
+        const effectiveEnd = cp.endDate && simEndDate && cp.endDate < simEndDate ? cp.endDate : simEndDate;
+        const days = simStartDate && effectiveEnd
+          ? (new Date(effectiveEnd).getTime() - new Date(simStartDate).getTime()) / (1000 * 60 * 60 * 24)
+          : 0;
+        const interest = cp.principal * (cp.annualYieldPct / 100) * (days / 365);
+        const periodReturnPct = days > 0 ? (cp.annualYieldPct / 100) * (days / 365) * 100 : 0;
+        const finalValue = cp.principal + interest;
+        return { cp, interest, periodReturnPct, finalValue };
+      });
 
-      const selectedCash = cashPositions.filter(cp => cp.id && selectedCashIds.includes(cp.id));
-      const totalEquity = Array.from(weightMap.values()).reduce((s, v) => s + v, 0);
-      const totalCash = selectedCash.reduce((s, cp) => s + cp.principal, 0);
-      const totalValue = totalEquity + totalCash;
+    const csvTotalFinalValue =
+      doneResults.reduce((s, r) => s + r.finalEquity, 0) +
+      cashRows.reduce((s, { finalValue }) => s + finalValue, 0);
 
-      const rows = ['Ticker,Weight'];
-      for (const r of doneResults) {
-        const mv = weightMap.get(r.ticker) ?? r.startingEquity;
-        const weight = totalValue > 0 ? (mv / totalValue * 100).toFixed(2) : '0.00';
-        rows.push(`${r.ticker},${weight}%`);
-      }
-      for (const cp of selectedCash) {
-        const weight = totalValue > 0 ? (cp.principal / totalValue * 100).toFixed(2) : '0.00';
-        rows.push(`${cp.label},${weight}%`);
-      }
-      if (includeDividends) {
-        const totalDividends = doneResults.reduce((s, r) => s + (r.dividendIncome ?? 0), 0);
-        if (totalDividends > 0) {
-          const weight = totalValue > 0 ? (totalDividends / totalValue * 100).toFixed(2) : '0.00';
-          rows.push(`Dividends,${weight}%`);
-        }
-      }
+    const headers = ['Ticker', 'Shares', 'Net Invested', 'Net Invested %',
+      'Pro Rated', 'Pro Rated %', 'Start Price', 'End Price', 'Return %'];
+    if (includeDividends) headers.push('Dividends');
+    headers.push('P&L', 'Final Value', 'Final Value %');
 
-      downloadCSV('buy-and-hold-weights.csv', rows.join('\n'));
-    } finally {
-      setExporting(false);
+    const escape = (v: string) => v.includes(',') ? `"${v}"` : v;
+    const rows = [headers.join(',')];
+
+    for (const r of doneResults) {
+      const niPct = csvTotalNetInvested > 0 ? (r.netInvested / csvTotalNetInvested * 100).toFixed(1) : '0.0';
+      const prPct = csvTotalProRated > 0 ? (r.startingEquity / csvTotalProRated * 100).toFixed(1) : '0.0';
+      const fvPct = csvTotalFinalValue > 0 ? (r.finalEquity / csvTotalFinalValue * 100).toFixed(1) : '0.0';
+      const cols = [
+        escape(r.ticker),
+        Number.isInteger(r.shares) ? String(r.shares) : r.shares.toFixed(3),
+        r.netInvested.toFixed(2),
+        niPct,
+        r.startingEquity.toFixed(2),
+        prPct,
+        r.startPrice.toFixed(2),
+        r.endPrice.toFixed(2),
+        `${r.tickerReturn >= 0 ? '+' : ''}${r.tickerReturn.toFixed(2)}%`,
+      ];
+      if (includeDividends) cols.push((r.dividendIncome ?? 0).toFixed(2));
+      cols.push(
+        `${r.dollarPnl >= 0 ? '+' : ''}${r.dollarPnl.toFixed(2)}`,
+        r.finalEquity.toFixed(2),
+        fvPct,
+      );
+      rows.push(cols.join(','));
     }
-  }, [doneResults, weightDate, cashPositions, selectedCashIds, includeDividends]);
+
+    for (const { cp, interest, periodReturnPct, finalValue } of cashRows) {
+      const fvPct = csvTotalFinalValue > 0 ? (finalValue / csvTotalFinalValue * 100).toFixed(1) : '0.0';
+      const cols = [
+        escape(cp.label),
+        cp.principal.toFixed(2),
+        '', '',
+        '', '',
+        `${cp.annualYieldPct}%`,
+        '',
+        `+${periodReturnPct.toFixed(2)}%`,
+      ];
+      if (includeDividends) cols.push('');
+      cols.push(
+        `+${interest.toFixed(2)}`,
+        finalValue.toFixed(2),
+        fvPct,
+      );
+      rows.push(cols.join(','));
+    }
+
+    downloadCSV('buy-and-hold-results.csv', rows.join('\n'));
+  }, [doneResults, cashPositions, selectedCashIds, simStartDate, simEndDate, includeDividends]);
 
   return (
     <div className="fixed inset-0 z-50 bg-black/80 flex items-stretch justify-stretch overflow-hidden">
@@ -457,22 +477,12 @@ export default function BuyAndHoldModal({ onClose }: Props) {
               </span>
             )}
             {showSummary && (
-              <div className="flex items-center gap-2">
-                <label className="text-xs text-slate-400">Weight Date:</label>
-                <input
-                  type="date"
-                  value={weightDate}
-                  onChange={e => setWeightDate(e.target.value)}
-                  className="text-xs bg-slate-700 border border-slate-600 rounded px-2 py-1 text-white"
-                />
-                <button
-                  onClick={handleExportCSV}
-                  disabled={exporting}
-                  className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 disabled:opacity-50 text-white text-sm font-semibold rounded-lg transition-colors"
-                >
-                  {exporting ? 'Exporting…' : 'Export CSV'}
-                </button>
-              </div>
+              <button
+                onClick={handleExportCSV}
+                className="px-3 py-1.5 bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold rounded-lg transition-colors"
+              >
+                Export CSV
+              </button>
             )}
             <button onClick={onClose} className="p-1.5 hover:bg-slate-700 rounded-lg transition-colors">
               <X size={20} />
