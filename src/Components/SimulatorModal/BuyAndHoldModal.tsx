@@ -46,6 +46,8 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   const [includeDividends, setIncludeDividends] = useState(true);
   const [simStartDate, setSimStartDate] = useState('');
   const [simEndDate, setSimEndDate] = useState('');
+  const [dropBoxed, setDropBoxed] = useState(false);
+  const [capitalInvested, setCapitalInvested] = useState<number | null>(null);
 
   useEffect(() => {
     const portfolioSub = client.models.Portfolio.observeQuery().subscribe({
@@ -143,16 +145,54 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   }, []);
 
   const handleRun = useCallback(async (startDate: string, endDate: string, fixedValuePerTicker: number | null) => {
-    // Build ticker → total shares from all lots in selected portfolios
+    // Build ticker → net shares map
     const tickerSharesMap = new Map<string, number>();
-    for (const lot of lots) {
-      if (lot.portfolios.some(p => selectedPortfolios.includes(p))) {
-        const t = lot.ticker.toUpperCase();
-        tickerSharesMap.set(t, (tickerSharesMap.get(t) ?? 0) + lot.shares);
+    if (dropBoxed && fixedValuePerTicker === null) {
+      const longSharesMap = new Map<string, number>();
+      const shortSharesMap = new Map<string, number>();
+      for (const lot of lots) {
+        if (lot.portfolios.some(p => selectedPortfolios.includes(p))) {
+          const t = lot.ticker.toUpperCase();
+          if (lot.isShort) {
+            shortSharesMap.set(t, (shortSharesMap.get(t) ?? 0) + lot.shares);
+          } else {
+            longSharesMap.set(t, (longSharesMap.get(t) ?? 0) + lot.shares);
+          }
+        }
+      }
+      for (const [t, longShares] of longSharesMap) {
+        const net = longShares - (shortSharesMap.get(t) ?? 0);
+        if (net > 0) tickerSharesMap.set(t, net);
+      }
+    } else {
+      for (const lot of lots) {
+        if (lot.portfolios.some(p => selectedPortfolios.includes(p))) {
+          const t = lot.ticker.toUpperCase();
+          tickerSharesMap.set(t, (tickerSharesMap.get(t) ?? 0) + lot.shares);
+        }
       }
     }
     const tickers = Array.from(tickerSharesMap.keys()).sort();
-    if (tickers.length === 0) return;
+    if (tickers.length === 0 && selectedCashIds.length === 0) return;
+
+    {
+      let newCapitalInvested: number;
+      if (fixedValuePerTicker !== null) {
+        newCapitalInvested = fixedValuePerTicker * tickers.length;
+      } else if (dropBoxed) {
+        newCapitalInvested = lots
+          .filter(lot =>
+            lot.portfolios.some(p => selectedPortfolios.includes(p)) &&
+            tickerSharesMap.has(lot.ticker.toUpperCase())
+          )
+          .reduce((s, lot) => s + (lot.isShort ? -lot.totalCost : lot.totalCost), 0);
+      } else {
+        newCapitalInvested = lots
+          .filter(lot => lot.portfolios.some(p => selectedPortfolios.includes(p)))
+          .reduce((s, lot) => s + lot.totalCost, 0);
+      }
+      setCapitalInvested(newCapitalInvested);
+    }
 
     setSimStartDate(startDate);
     setSimEndDate(endDate);
@@ -265,7 +305,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
     }
 
     setRunning(false);
-  }, [lots, selectedPortfolios, includeDividends]);
+  }, [lots, selectedPortfolios, selectedCashIds, includeDividends, dropBoxed]);
 
   const combinedCurve = useMemo(() => {
     const doneResults = results.filter(r => r.status === 'done' && r.curve.length > 0);
@@ -313,6 +353,8 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   const totalStartingEquity = doneResults.reduce((s, r) => s + r.startingEquity, 0) + cashPrincipal;
   const totalReturnPct = totalStartingEquity > 0 ? totalDollarPnl / totalStartingEquity * 100 : 0;
   const combinedStartingEquity = totalStartingEquity;
+  const hasRun = simStartDate !== '';
+  const showSummary = (doneResults.length > 0 || (selectedCash.length > 0 && hasRun)) && !running;
 
   const handleExportCSV = useCallback(async () => {
     setExporting(true);
@@ -381,13 +423,18 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                 {progress.done} / {progress.total} tickers complete
               </span>
             )}
-            {doneResults.length > 0 && !running && (
+            {showSummary && (
               <span className={`text-sm font-mono font-bold ${totalDollarPnl >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                 Portfolio Return: {totalDollarPnl >= 0 ? '+' : ''}{totalDollarPnl.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
                 {' '}({totalReturnPct >= 0 ? '+' : ''}{totalReturnPct.toFixed(1)}%)
               </span>
             )}
-            {doneResults.length > 0 && !running && (
+            {capitalInvested !== null && showSummary && (
+              <span className="text-sm font-mono text-slate-300">
+                Capital Invested: {capitalInvested.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+              </span>
+            )}
+            {showSummary && (
               <div className="flex items-center gap-2">
                 <label className="text-xs text-slate-400">Weight Date:</label>
                 <input
@@ -430,6 +477,8 @@ export default function BuyAndHoldModal({ onClose }: Props) {
               onUpdateCash={handleUpdateCash}
               includeDividends={includeDividends}
               onToggleDividends={() => setIncludeDividends(v => !v)}
+              dropBoxed={dropBoxed}
+              onToggleDropBoxed={() => setDropBoxed(v => !v)}
             />
           </div>
 
@@ -460,7 +509,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
               </div>
             )}
 
-            {results.length > 0 && (
+            {(results.length > 0 || (selectedCash.length > 0 && hasRun)) && (
               <div className="bg-slate-800 rounded-lg overflow-hidden flex-shrink-0">
                 <table className="w-full text-xs text-left">
                   <thead>
@@ -551,9 +600,9 @@ export default function BuyAndHoldModal({ onClose }: Props) {
               </div>
             )}
 
-            {results.length === 0 && !running && (
+            {results.length === 0 && !(selectedCash.length > 0 && hasRun) && !running && (
               <div className="flex-1 flex items-center justify-center text-slate-500 text-sm">
-                Select portfolios and click Run Buy &amp; Hold to begin.
+                Select portfolios or cash positions and click Run Buy &amp; Hold to begin.
               </div>
             )}
           </div>

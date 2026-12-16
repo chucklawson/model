@@ -28,6 +28,8 @@ interface Props {
   onUpdateCash: (id: string, updates: Partial<Omit<CashPosition, 'id' | 'createdAt' | 'updatedAt' | 'owner'>>) => void;
   includeDividends: boolean;
   onToggleDividends: () => void;
+  dropBoxed: boolean;
+  onToggleDropBoxed: () => void;
 }
 
 const emptyForm: { type: 'TREASURY' | 'MONEY_MARKET'; label: string; principal: string; annualYieldPct: string; endDate: string } = {
@@ -48,6 +50,8 @@ export default function BuyAndHoldConfigPanel({
   onUpdateCash,
   includeDividends,
   onToggleDividends,
+  dropBoxed,
+  onToggleDropBoxed,
 }: Props) {
   const [startDate, setStartDate] = useState(DATES.start);
   const [endDate, setEndDate] = useState(DATES.end);
@@ -60,7 +64,7 @@ export default function BuyAndHoldConfigPanel({
 
   const inputCls = 'w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400';
   const labelCls = 'text-xs text-slate-500 mb-0.5 block';
-  const canRun = startDate && endDate && selectedPortfolios.length > 0 && !running;
+  const canRun = startDate && endDate && (selectedPortfolios.length > 0 || selectedCashIds.length > 0) && !running;
   const sortedPortfolios = [...portfolios].sort((a, b) => a.name.localeCompare(b.name));
 
   function handleRun() {
@@ -400,6 +404,17 @@ export default function BuyAndHoldConfigPanel({
             Uses actual share counts from your lots. Cost basis = period start price.
           </p>
         )}
+        {!useFixed && (
+          <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={dropBoxed}
+              onChange={onToggleDropBoxed}
+              className="accent-sky-400 w-3.5 h-3.5"
+            />
+            Drop Boxed
+          </label>
+        )}
       </div>
 
       {/* Dividends */}
@@ -421,7 +436,7 @@ export default function BuyAndHoldConfigPanel({
         className="mt-1 px-4 py-2 bg-sky-600 hover:bg-sky-700 disabled:bg-slate-600
                    disabled:cursor-not-allowed text-white font-bold rounded-lg transition-colors text-sm"
       >
-        {running ? 'Running…' : selectedPortfolios.length === 0 ? 'Select a Portfolio' : 'Run Buy & Hold'}
+        {running ? 'Running…' : (selectedPortfolios.length === 0 && selectedCashIds.length === 0) ? 'Select a Portfolio or Cash' : 'Run Buy & Hold'}
       </button>
     </div>
   );
