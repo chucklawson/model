@@ -46,7 +46,6 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   const [simStartDate, setSimStartDate] = useState('');
   const [simEndDate, setSimEndDate] = useState('');
   const [dropBoxed, setDropBoxed] = useState(false);
-  const [capitalInvested, setCapitalInvested] = useState<number | null>(null);
 
   useEffect(() => {
     const portfolioSub = client.models.Portfolio.observeQuery().subscribe({
@@ -185,25 +184,6 @@ export default function BuyAndHoldModal({ onClose }: Props) {
     }
     const tickers = Array.from(tickerSharesMap.keys()).sort();
     if (tickers.length === 0 && selectedCashIds.length === 0) return;
-
-    {
-      let newCapitalInvested: number;
-      if (fixedValuePerTicker !== null) {
-        newCapitalInvested = fixedValuePerTicker * tickers.length;
-      } else if (dropBoxed) {
-        newCapitalInvested = lots
-          .filter(lot =>
-            lot.portfolios.some(p => selectedPortfolios.includes(p)) &&
-            tickerSharesMap.has(lot.ticker.toUpperCase())
-          )
-          .reduce((s, lot) => s + (lot.isShort ? -lot.totalCost : lot.totalCost), 0);
-      } else {
-        newCapitalInvested = lots
-          .filter(lot => lot.portfolios.some(p => selectedPortfolios.includes(p)))
-          .reduce((s, lot) => s + lot.totalCost, 0);
-      }
-      setCapitalInvested(newCapitalInvested);
-    }
 
     setSimStartDate(startDate);
     setSimEndDate(endDate);
@@ -355,6 +335,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
 
   const doneResults = results.filter(r => r.status === 'done');
   const totalNetInvested = doneResults.reduce((s, r) => s + r.netInvested, 0);
+  const capitalInvested = doneResults.length > 0 ? totalNetInvested : null;
   const totalProRated = doneResults.reduce((s, r) => s + r.startingEquity, 0);
   const selectedCash = cashPositions.filter(cp => cp.id && selectedCashIds.includes(cp.id));
   const simDays = simStartDate && simEndDate
@@ -447,6 +428,25 @@ export default function BuyAndHoldModal({ onClose }: Props) {
         fvPct,
       );
       rows.push(cols.join(','));
+    }
+
+    if (cashRows.length > 0) {
+      rows.push('');
+      rows.push('Fixed Income');
+      rows.push(['Label', 'Type', 'Principal', 'Annual Yield %', 'Period Return %', 'Interest Earned', 'Final Value', 'Final Value %'].join(','));
+      for (const { cp, interest, periodReturnPct, finalValue } of cashRows) {
+        const fvPct = csvTotalFinalValue > 0 ? (finalValue / csvTotalFinalValue * 100).toFixed(1) : '0.0';
+        rows.push([
+          escape(cp.label),
+          cp.type === 'TREASURY' ? 'Treasury' : 'Money Market',
+          cp.principal.toFixed(2),
+          String(cp.annualYieldPct),
+          periodReturnPct.toFixed(2),
+          interest.toFixed(2),
+          finalValue.toFixed(2),
+          fvPct,
+        ].join(','));
+      }
     }
 
     downloadCSV('buy-and-hold-results.csv', rows.join('\n'));
@@ -630,6 +630,29 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                         </td>
                       </tr>
                     ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {selectedCash.length > 0 && hasRun && (
+              <div className="bg-slate-800 rounded-lg overflow-hidden flex-shrink-0">
+                <div className="px-3 py-2 text-xs font-semibold text-sky-300 uppercase tracking-wide border-b border-slate-700">
+                  Fixed Income
+                </div>
+                <table className="w-full text-xs text-left">
+                  <thead>
+                    <tr className="text-slate-400 border-b border-slate-700 bg-slate-800/80">
+                      <th className="px-3 py-2 font-semibold">Label</th>
+                      <th className="px-3 py-2 font-semibold">Type</th>
+                      <th className="px-3 py-2 font-semibold text-right">Principal</th>
+                      <th className="px-3 py-2 font-semibold text-right">Annual Yield</th>
+                      <th className="px-3 py-2 font-semibold text-right">Period Return</th>
+                      <th className="px-3 py-2 font-semibold text-right">Interest Earned</th>
+                      <th className="px-3 py-2 font-semibold text-right">Final Value</th>
+                    </tr>
+                  </thead>
+                  <tbody>
                     {selectedCash.map((cp, i) => {
                       const effectiveEnd = cp.endDate && simEndDate && cp.endDate < simEndDate ? cp.endDate : simEndDate;
                       const effectiveDays = simStartDate && effectiveEnd
@@ -638,21 +661,16 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                       const interest = cp.principal * (cp.annualYieldPct / 100) * (effectiveDays / 365);
                       const periodReturnPct = effectiveDays > 0 ? (cp.annualYieldPct / 100) * (effectiveDays / 365) * 100 : 0;
                       const finalValue = cp.principal + interest;
-                      const rowClass = (results.length + i) % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/60';
+                      const rowClass = i % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/60';
                       return (
                         <tr key={cp.id} className={`border-b border-slate-700/50 ${rowClass}`}>
                           <td className="px-3 py-2 font-semibold text-sky-300">{cp.label}</td>
+                          <td className="px-3 py-2 text-slate-400">{cp.type === 'TREASURY' ? 'Treasury' : 'Money Market'}</td>
                           <td className="px-3 py-2 text-right font-mono text-slate-300">
                             {cp.principal.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
                           </td>
-                          <td className="px-3 py-2 text-right font-mono text-slate-500">—</td>
-                          <td className="px-3 py-2 text-right font-mono text-slate-500">—</td>
                           <td className="px-3 py-2 text-right font-mono text-slate-300">{cp.annualYieldPct}%</td>
-                          <td className="px-3 py-2 text-right font-mono text-slate-500">—</td>
-                          <td className="px-3 py-2 text-right font-mono text-green-400">
-                            +{periodReturnPct.toFixed(2)}%
-                          </td>
-                          {includeDividends && <td className="px-3 py-2 text-right font-mono text-slate-500">—</td>}
+                          <td className="px-3 py-2 text-right font-mono text-green-400">+{periodReturnPct.toFixed(2)}%</td>
                           <td className="px-3 py-2 text-right font-mono text-green-400">
                             +{interest.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
                           </td>
