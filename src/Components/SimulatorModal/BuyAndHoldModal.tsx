@@ -45,7 +45,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   const [includeDividends, setIncludeDividends] = useState(true);
   const [simStartDate, setSimStartDate] = useState('');
   const [simEndDate, setSimEndDate] = useState('');
-  const [dropBoxed, setDropBoxed] = useState(false);
+  const [dropBoxed, setDropBoxed] = useState(true);
 
   useEffect(() => {
     const portfolioSub = client.models.Portfolio.observeQuery().subscribe({
@@ -350,7 +350,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
       : simDays;
     return s + cp.principal * (cp.annualYieldPct / 100) * (days / 365);
   }, 0);
-  const totalDollarPnl = doneResults.reduce((s, r) => s + r.dollarPnl, 0) + cashInterest;
+  const totalDollarPnl = doneResults.reduce((s, r) => s + r.dollarPnl, 0) + cashInterest + (includeDividends ? totalDividendIncome : 0);
   const totalStartingEquity = doneResults.reduce((s, r) => s + r.startingEquity, 0) + cashPrincipal;
   const totalReturnPct = totalStartingEquity > 0 ? totalDollarPnl / totalStartingEquity * 100 : 0;
   const combinedStartingEquity = totalStartingEquity;
@@ -382,13 +382,27 @@ export default function BuyAndHoldModal({ onClose }: Props) {
       doneResults.reduce((s, r) => s + r.finalEquity, 0) +
       cashRows.reduce((s, { finalValue }) => s + finalValue, 0);
 
+    const csvCashPrincipal = cashRows.reduce((s, { cp }) => s + cp.principal, 0);
+    const csvCashInterest = cashRows.reduce((s, { interest }) => s + interest, 0);
+    const csvDividends = includeDividends ? doneResults.reduce((s, r) => s + (r.dividendIncome ?? 0), 0) : 0;
+    const csvTotalDollarPnl = doneResults.reduce((s, r) => s + r.dollarPnl, 0) + csvCashInterest + csvDividends;
+    const csvTotalStartingEquity = doneResults.reduce((s, r) => s + r.startingEquity, 0) + csvCashPrincipal;
+    const csvTotalReturnPct = csvTotalStartingEquity > 0 ? csvTotalDollarPnl / csvTotalStartingEquity * 100 : 0;
+    const csvCapitalInvested = csvTotalNetInvested + csvCashPrincipal;
+
+    const escape = (v: string) => v.includes(',') ? `"${v}"` : v;
+    const fmt = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+
+    const rows: string[] = [];
+    rows.push(`Portfolio Return:,${csvTotalDollarPnl >= 0 ? '+' : ''}${fmt(csvTotalDollarPnl)} (${csvTotalReturnPct >= 0 ? '+' : ''}${csvTotalReturnPct.toFixed(1)}%)`);
+    rows.push(`Capital Invested:,${fmt(csvCapitalInvested)}`);
+    rows.push('');
+
     const headers = ['Ticker', 'Shares', 'Net Invested', 'Net Invested %',
       'Pro Rated', 'Pro Rated %', 'Start Price', 'End Price', 'Return %'];
     if (includeDividends) headers.push('Dividends');
     headers.push('P&L', 'Final Value', 'Final Value %');
-
-    const escape = (v: string) => v.includes(',') ? `"${v}"` : v;
-    const rows = [headers.join(',')];
+    rows.push(headers.join(','));
 
     for (const r of doneResults) {
       const niPct = csvTotalNetInvested > 0 ? (r.netInvested / csvTotalNetInvested * 100).toFixed(1) : '0.0';
@@ -415,7 +429,8 @@ export default function BuyAndHoldModal({ onClose }: Props) {
     }
 
     if (cashRows.length > 0) {
-      const csvCashInterest = cashRows.reduce((s, { interest }) => s + interest, 0);
+      rows.push('');
+      rows.push('The following two sections break out Fixed and Dividend income');
       rows.push('');
       rows.push(`Fixed Income,Fixed Income Return: +${csvCashInterest.toFixed(2)}`);
       rows.push(['Label', 'Type', 'Principal', 'Annual Yield %', 'Period Return %', 'Interest Earned', 'Final Value', 'Final Value %'].join(','));
@@ -472,11 +487,6 @@ export default function BuyAndHoldModal({ onClose }: Props) {
             {capitalInvested !== null && showSummary && (
               <span className="text-sm font-mono text-slate-300">
                 Capital Invested: {capitalInvested.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
-              </span>
-            )}
-            {totalDividendIncome > 0 && showSummary && (
-              <span className="text-sm font-mono font-bold text-green-400">
-                Dividends Return: +{totalDividendIncome.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
               </span>
             )}
             {showSummary && (
@@ -637,6 +647,12 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                 </table>
               </div>
             )}
+
+            {(selectedCash.length > 0 && hasRun) || dividendRows.length > 0 ? (
+              <div className="py-4 text-center text-sm text-slate-400 italic flex-shrink-0">
+                The following two charts break out Fixed and Dividend income
+              </div>
+            ) : null}
 
             {selectedCash.length > 0 && hasRun && (
               <div className="bg-slate-800 rounded-lg overflow-hidden flex-shrink-0">
