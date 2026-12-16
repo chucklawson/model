@@ -335,7 +335,6 @@ export default function BuyAndHoldModal({ onClose }: Props) {
 
   const doneResults = results.filter(r => r.status === 'done');
   const totalNetInvested = doneResults.reduce((s, r) => s + r.netInvested, 0);
-  const capitalInvested = doneResults.length > 0 ? totalNetInvested : null;
   const totalProRated = doneResults.reduce((s, r) => s + r.startingEquity, 0);
   const selectedCash = cashPositions.filter(cp => cp.id && selectedCashIds.includes(cp.id));
   const simDays = simStartDate && simEndDate
@@ -355,6 +354,9 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   const combinedStartingEquity = totalStartingEquity;
   const totalFinalValue = doneResults.reduce((s, r) => s + r.finalEquity, 0) + cashPrincipal + cashInterest;
   const hasRun = simStartDate !== '';
+  const capitalInvested = (doneResults.length > 0 || (selectedCash.length > 0 && hasRun))
+    ? totalNetInvested + cashPrincipal
+    : null;
   const showSummary = (doneResults.length > 0 || (selectedCash.length > 0 && hasRun)) && !running;
 
   const handleExportCSV = useCallback(() => {
@@ -405,26 +407,6 @@ export default function BuyAndHoldModal({ onClose }: Props) {
       cols.push(
         `${r.dollarPnl >= 0 ? '+' : ''}${r.dollarPnl.toFixed(2)}`,
         r.finalEquity.toFixed(2),
-        fvPct,
-      );
-      rows.push(cols.join(','));
-    }
-
-    for (const { cp, interest, periodReturnPct, finalValue } of cashRows) {
-      const fvPct = csvTotalFinalValue > 0 ? (finalValue / csvTotalFinalValue * 100).toFixed(1) : '0.0';
-      const cols = [
-        escape(cp.label),
-        cp.principal.toFixed(2),
-        '', '',
-        '', '',
-        `${cp.annualYieldPct}%`,
-        '',
-        `+${periodReturnPct.toFixed(2)}%`,
-      ];
-      if (includeDividends) cols.push('');
-      cols.push(
-        `+${interest.toFixed(2)}`,
-        finalValue.toFixed(2),
         fvPct,
       );
       rows.push(cols.join(','));
