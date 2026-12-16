@@ -336,6 +336,8 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   const doneResults = results.filter(r => r.status === 'done');
   const totalNetInvested = doneResults.reduce((s, r) => s + r.netInvested, 0);
   const totalProRated = doneResults.reduce((s, r) => s + r.startingEquity, 0);
+  const dividendRows = includeDividends ? doneResults.filter(r => (r.dividendIncome ?? 0) > 0) : [];
+  const totalDividendIncome = dividendRows.reduce((s, r) => s + (r.dividendIncome ?? 0), 0);
   const selectedCash = cashPositions.filter(cp => cp.id && selectedCashIds.includes(cp.id));
   const simDays = simStartDate && simEndDate
     ? (new Date(simEndDate).getTime() - new Date(simStartDate).getTime()) / (1000 * 60 * 60 * 24)
@@ -431,6 +433,19 @@ export default function BuyAndHoldModal({ onClose }: Props) {
       }
     }
 
+    if (includeDividends) {
+      const csvDividendRows = doneResults.filter(r => (r.dividendIncome ?? 0) > 0);
+      if (csvDividendRows.length > 0) {
+        const csvTotalDividends = csvDividendRows.reduce((s, r) => s + (r.dividendIncome ?? 0), 0);
+        rows.push('');
+        rows.push(`Dividends,Dividends Return: +${csvTotalDividends.toFixed(2)}`);
+        rows.push('Ticker,Dividend Income');
+        for (const r of csvDividendRows) {
+          rows.push(`${escape(r.ticker)},${(r.dividendIncome ?? 0).toFixed(2)}`);
+        }
+      }
+    }
+
     downloadCSV('buy-and-hold-results.csv', rows.join('\n'));
   }, [doneResults, cashPositions, selectedCashIds, simStartDate, simEndDate, includeDividends]);
 
@@ -456,6 +471,16 @@ export default function BuyAndHoldModal({ onClose }: Props) {
             {capitalInvested !== null && showSummary && (
               <span className="text-sm font-mono text-slate-300">
                 Capital Invested: {capitalInvested.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+              </span>
+            )}
+            {selectedCash.length > 0 && hasRun && !running && (
+              <span className="text-sm font-mono font-bold text-green-400">
+                Fixed Income Return: +{cashInterest.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+              </span>
+            )}
+            {totalDividendIncome > 0 && showSummary && (
+              <span className="text-sm font-mono font-bold text-green-400">
+                Dividends Return: +{totalDividendIncome.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
               </span>
             )}
             {showSummary && (
@@ -667,6 +692,35 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                         </tr>
                       );
                     })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            {dividendRows.length > 0 && (
+              <div className="bg-slate-800 rounded-lg overflow-hidden flex-shrink-0">
+                <div className="px-3 py-2 border-b border-slate-700 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-sky-300 uppercase tracking-wide">Dividends</span>
+                  <span className="text-xs font-mono font-bold text-green-400">
+                    Dividends Return: +{totalDividendIncome.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                  </span>
+                </div>
+                <table className="w-full text-xs text-left">
+                  <thead>
+                    <tr className="text-slate-400 border-b border-slate-700 bg-slate-800/80">
+                      <th className="px-3 py-2 font-semibold">Ticker</th>
+                      <th className="px-3 py-2 font-semibold text-right">Dividend Income</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {dividendRows.map((r, i) => (
+                      <tr key={r.ticker} className={`border-b border-slate-700/50 ${i % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/60'}`}>
+                        <td className="px-3 py-2 font-mono font-bold text-white">{r.ticker}</td>
+                        <td className="px-3 py-2 text-right font-mono text-green-400">
+                          +{(r.dividendIncome!).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                        </td>
+                      </tr>
+                    ))}
                   </tbody>
                 </table>
               </div>
