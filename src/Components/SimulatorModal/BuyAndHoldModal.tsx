@@ -170,7 +170,8 @@ export default function BuyAndHoldModal({ onClose }: Props) {
         const net = longShares - (shortSharesMap.get(t) ?? 0);
         if (net > 0) {
           tickerSharesMap.set(t, net);
-          tickerNetInvestedMap.set(t, (longCostMap.get(t) ?? 0) - (shortCostMap.get(t) ?? 0));
+          const longAvgCost = longShares > 0 ? (longCostMap.get(t) ?? 0) / longShares : 0;
+          tickerNetInvestedMap.set(t, longAvgCost * net);
         }
       }
     } else {
@@ -178,7 +179,9 @@ export default function BuyAndHoldModal({ onClose }: Props) {
         if (lot.portfolios.some(p => selectedPortfolios.includes(p))) {
           const t = lot.ticker.toUpperCase();
           tickerSharesMap.set(t, (tickerSharesMap.get(t) ?? 0) + lot.shares);
-          tickerNetInvestedMap.set(t, (tickerNetInvestedMap.get(t) ?? 0) + lot.totalCost);
+          if (!lot.isShort) {
+            tickerNetInvestedMap.set(t, (tickerNetInvestedMap.get(t) ?? 0) + lot.totalCost);
+          }
         }
       }
     }
@@ -354,6 +357,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
 
   const doneResults = results.filter(r => r.status === 'done');
   const totalNetInvested = doneResults.reduce((s, r) => s + r.netInvested, 0);
+  const totalProRated = doneResults.reduce((s, r) => s + r.startingEquity, 0);
   const selectedCash = cashPositions.filter(cp => cp.id && selectedCashIds.includes(cp.id));
   const simDays = simStartDate && simEndDate
     ? (new Date(simEndDate).getTime() - new Date(simStartDate).getTime()) / (1000 * 60 * 60 * 24)
@@ -370,6 +374,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   const totalStartingEquity = doneResults.reduce((s, r) => s + r.startingEquity, 0) + cashPrincipal;
   const totalReturnPct = totalStartingEquity > 0 ? totalDollarPnl / totalStartingEquity * 100 : 0;
   const combinedStartingEquity = totalStartingEquity;
+  const totalFinalValue = doneResults.reduce((s, r) => s + r.finalEquity, 0) + cashPrincipal + cashInterest;
   const hasRun = simStartDate !== '';
   const showSummary = (doneResults.length > 0 || (selectedCash.length > 0 && hasRun)) && !running;
 
@@ -534,6 +539,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                       <th className="px-3 py-2 font-semibold">Ticker</th>
                       <th className="px-3 py-2 font-semibold text-right">Shares</th>
                       <th className="px-3 py-2 font-semibold text-right">Net Invested</th>
+                      <th className="px-3 py-2 font-semibold text-right">Pro Rated</th>
                       <th className="px-3 py-2 font-semibold text-right">Start Price</th>
                       <th className="px-3 py-2 font-semibold text-right">End Price</th>
                       <th className="px-3 py-2 font-semibold text-right">Return</th>
@@ -568,6 +574,18 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                           ) : '—'}
                         </td>
                         <td className="px-3 py-2 text-right font-mono text-slate-300">
+                          {r.status === 'done' ? (
+                            <>
+                              {r.startingEquity.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                              {totalProRated > 0 && (
+                                <span className="text-slate-500 ml-1">
+                                  {(r.startingEquity / totalProRated * 100).toFixed(1)}%
+                                </span>
+                              )}
+                            </>
+                          ) : '—'}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono text-slate-300">
                           {r.status === 'done' ? `$${r.startPrice.toFixed(2)}` : '—'}
                         </td>
                         <td className="px-3 py-2 text-right font-mono text-slate-300">
@@ -589,9 +607,16 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                             : '—'}
                         </td>
                         <td className={`px-3 py-2 text-right font-mono ${r.status === 'done' ? (r.finalEquity >= r.startingEquity ? 'text-green-400' : 'text-red-400') : 'text-slate-500'}`}>
-                          {r.status === 'done'
-                            ? r.finalEquity.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
-                            : '—'}
+                          {r.status === 'done' ? (
+                            <>
+                              {r.finalEquity.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                              {totalFinalValue > 0 && (
+                                <span className="text-slate-500 ml-1">
+                                  {(r.finalEquity / totalFinalValue * 100).toFixed(1)}%
+                                </span>
+                              )}
+                            </>
+                          ) : '—'}
                         </td>
                       </tr>
                     ))}
@@ -611,6 +636,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                             {cp.principal.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
                           </td>
                           <td className="px-3 py-2 text-right font-mono text-slate-500">—</td>
+                          <td className="px-3 py-2 text-right font-mono text-slate-500">—</td>
                           <td className="px-3 py-2 text-right font-mono text-slate-300">{cp.annualYieldPct}%</td>
                           <td className="px-3 py-2 text-right font-mono text-slate-500">—</td>
                           <td className="px-3 py-2 text-right font-mono text-green-400">
@@ -622,6 +648,11 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                           </td>
                           <td className="px-3 py-2 text-right font-mono text-green-400">
                             {finalValue.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                            {totalFinalValue > 0 && (
+                              <span className="text-slate-500 ml-1">
+                                {(finalValue / totalFinalValue * 100).toFixed(1)}%
+                              </span>
+                            )}
                           </td>
                         </tr>
                       );
