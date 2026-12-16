@@ -15,6 +15,7 @@ interface TickerResult {
   ticker: string;
   status: 'pending' | 'running' | 'done' | 'error';
   shares: number;
+  netInvested: number;
   startPrice: number;
   endPrice: number;
   tickerReturn: number;
@@ -145,30 +146,39 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   }, []);
 
   const handleRun = useCallback(async (startDate: string, endDate: string, fixedValuePerTicker: number | null) => {
-    // Build ticker → net shares map
+    // Build ticker → net shares map and ticker → net invested map
     const tickerSharesMap = new Map<string, number>();
+    const tickerNetInvestedMap = new Map<string, number>();
     if (dropBoxed && fixedValuePerTicker === null) {
       const longSharesMap = new Map<string, number>();
       const shortSharesMap = new Map<string, number>();
+      const longCostMap = new Map<string, number>();
+      const shortCostMap = new Map<string, number>();
       for (const lot of lots) {
         if (lot.portfolios.some(p => selectedPortfolios.includes(p))) {
           const t = lot.ticker.toUpperCase();
           if (lot.isShort) {
             shortSharesMap.set(t, (shortSharesMap.get(t) ?? 0) + lot.shares);
+            shortCostMap.set(t, (shortCostMap.get(t) ?? 0) + lot.totalCost);
           } else {
             longSharesMap.set(t, (longSharesMap.get(t) ?? 0) + lot.shares);
+            longCostMap.set(t, (longCostMap.get(t) ?? 0) + lot.totalCost);
           }
         }
       }
       for (const [t, longShares] of longSharesMap) {
         const net = longShares - (shortSharesMap.get(t) ?? 0);
-        if (net > 0) tickerSharesMap.set(t, net);
+        if (net > 0) {
+          tickerSharesMap.set(t, net);
+          tickerNetInvestedMap.set(t, (longCostMap.get(t) ?? 0) - (shortCostMap.get(t) ?? 0));
+        }
       }
     } else {
       for (const lot of lots) {
         if (lot.portfolios.some(p => selectedPortfolios.includes(p))) {
           const t = lot.ticker.toUpperCase();
           tickerSharesMap.set(t, (tickerSharesMap.get(t) ?? 0) + lot.shares);
+          tickerNetInvestedMap.set(t, (tickerNetInvestedMap.get(t) ?? 0) + lot.totalCost);
         }
       }
     }
@@ -202,6 +212,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
       ticker,
       status: 'pending',
       shares: 0,
+      netInvested: 0,
       startPrice: 0,
       endPrice: 0,
       tickerReturn: 0,
@@ -247,6 +258,10 @@ export default function BuyAndHoldModal({ onClose }: Props) {
           throw new Error('No shares found for ticker');
         }
 
+        const netInvested = fixedValuePerTicker !== null
+          ? fixedValuePerTicker
+          : (tickerNetInvestedMap.get(ticker) ?? 0);
+
         const startingEquity = shares * firstOpen;
         const finalEquity = shares * lastClose;
         const dollarPnl = finalEquity - startingEquity;
@@ -262,6 +277,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
             ticker,
             status: 'done',
             shares,
+            netInvested,
             startPrice: firstOpen,
             endPrice: lastClose,
             tickerReturn,
@@ -337,6 +353,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   }, [results, cashPositions, selectedCashIds, simStartDate]);
 
   const doneResults = results.filter(r => r.status === 'done');
+  const totalNetInvested = doneResults.reduce((s, r) => s + r.netInvested, 0);
   const selectedCash = cashPositions.filter(cp => cp.id && selectedCashIds.includes(cp.id));
   const simDays = simStartDate && simEndDate
     ? (new Date(simEndDate).getTime() - new Date(simStartDate).getTime()) / (1000 * 60 * 60 * 24)
@@ -516,6 +533,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                     <tr className="text-slate-400 border-b border-slate-700 bg-slate-800/80">
                       <th className="px-3 py-2 font-semibold">Ticker</th>
                       <th className="px-3 py-2 font-semibold text-right">Shares</th>
+                      <th className="px-3 py-2 font-semibold text-right">Net Invested</th>
                       <th className="px-3 py-2 font-semibold text-right">Start Price</th>
                       <th className="px-3 py-2 font-semibold text-right">End Price</th>
                       <th className="px-3 py-2 font-semibold text-right">Return</th>
@@ -536,6 +554,18 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                           {r.status === 'pending' && <span className="text-slate-500">pending</span>}
                           {r.status === 'error' && <span className="text-red-400 italic" title={r.errorMsg}>Error</span>}
                           {r.status === 'done' && (Number.isInteger(r.shares) ? r.shares.toLocaleString() : r.shares.toFixed(3))}
+                        </td>
+                        <td className="px-3 py-2 text-right font-mono text-slate-300">
+                          {r.status === 'done' ? (
+                            <>
+                              {r.netInvested.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                              {totalNetInvested > 0 && (
+                                <span className="text-slate-500 ml-1">
+                                  {(r.netInvested / totalNetInvested * 100).toFixed(1)}%
+                                </span>
+                              )}
+                            </>
+                          ) : '—'}
                         </td>
                         <td className="px-3 py-2 text-right font-mono text-slate-300">
                           {r.status === 'done' ? `$${r.startPrice.toFixed(2)}` : '—'}
@@ -580,6 +610,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                           <td className="px-3 py-2 text-right font-mono text-slate-300">
                             {cp.principal.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
                           </td>
+                          <td className="px-3 py-2 text-right font-mono text-slate-500">—</td>
                           <td className="px-3 py-2 text-right font-mono text-slate-300">{cp.annualYieldPct}%</td>
                           <td className="px-3 py-2 text-right font-mono text-slate-500">—</td>
                           <td className="px-3 py-2 text-right font-mono text-green-400">
