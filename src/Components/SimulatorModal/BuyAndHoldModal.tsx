@@ -415,8 +415,9 @@ export default function BuyAndHoldModal({ onClose }: Props) {
     }
 
     if (cashRows.length > 0) {
+      const csvCashInterest = cashRows.reduce((s, { interest }) => s + interest, 0);
       rows.push('');
-      rows.push('Fixed Income');
+      rows.push(`Fixed Income,Fixed Income Return: +${csvCashInterest.toFixed(2)}`);
       rows.push(['Label', 'Type', 'Principal', 'Annual Yield %', 'Period Return %', 'Interest Earned', 'Final Value', 'Final Value %'].join(','));
       for (const { cp, interest, periodReturnPct, finalValue } of cashRows) {
         const fvPct = csvTotalFinalValue > 0 ? (finalValue / csvTotalFinalValue * 100).toFixed(1) : '0.0';
@@ -471,11 +472,6 @@ export default function BuyAndHoldModal({ onClose }: Props) {
             {capitalInvested !== null && showSummary && (
               <span className="text-sm font-mono text-slate-300">
                 Capital Invested: {capitalInvested.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
-              </span>
-            )}
-            {selectedCash.length > 0 && hasRun && !running && (
-              <span className="text-sm font-mono font-bold text-green-400">
-                Fixed Income Return: +{cashInterest.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
               </span>
             )}
             {totalDividendIncome > 0 && showSummary && (
@@ -644,8 +640,11 @@ export default function BuyAndHoldModal({ onClose }: Props) {
 
             {selectedCash.length > 0 && hasRun && (
               <div className="bg-slate-800 rounded-lg overflow-hidden flex-shrink-0">
-                <div className="px-3 py-2 text-xs font-semibold text-sky-300 uppercase tracking-wide border-b border-slate-700">
-                  Fixed Income
+                <div className="px-3 py-2 border-b border-slate-700 flex items-center justify-between">
+                  <span className="text-xs font-semibold text-sky-300 uppercase tracking-wide">Fixed Income</span>
+                  <span className="text-xs font-mono font-bold text-green-400">
+                    Fixed Income Return: +{cashInterest.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
+                  </span>
                 </div>
                 <table className="w-full text-xs text-left">
                   <thead>
@@ -705,18 +704,18 @@ export default function BuyAndHoldModal({ onClose }: Props) {
                     Dividends Return: +{totalDividendIncome.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
                   </span>
                 </div>
-                <table className="w-full text-xs text-left">
+                <table className="w-auto text-xs text-left">
                   <thead>
                     <tr className="text-slate-400 border-b border-slate-700 bg-slate-800/80">
                       <th className="px-3 py-2 font-semibold">Ticker</th>
-                      <th className="px-3 py-2 font-semibold text-right">Dividend Income</th>
+                      <th className="px-3 py-2 font-semibold pl-6">Dividend Income</th>
                     </tr>
                   </thead>
                   <tbody>
                     {dividendRows.map((r, i) => (
                       <tr key={r.ticker} className={`border-b border-slate-700/50 ${i % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/60'}`}>
                         <td className="px-3 py-2 font-mono font-bold text-white">{r.ticker}</td>
-                        <td className="px-3 py-2 text-right font-mono text-green-400">
+                        <td className="px-3 py-2 pl-6 font-mono text-green-400">
                           +{(r.dividendIncome!).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
                         </td>
                       </tr>
