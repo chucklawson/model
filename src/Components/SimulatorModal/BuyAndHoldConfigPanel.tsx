@@ -55,7 +55,7 @@ export default function BuyAndHoldConfigPanel({
 }: Props) {
   const [startDate, setStartDate] = useState(DATES.start);
   const [endDate, setEndDate] = useState(DATES.end);
-  const [activePeriod, setActivePeriod] = useState<'ytd' | 'last12' | null>('last12');
+  const [activePeriod, setActivePeriod] = useState<'ytd' | 'last12' | 'last6' | 'last3' | null>('last12');
   const [useFixed, setUseFixed] = useState(false);
   const [fixedValue, setFixedValue] = useState('10000');
   const [showAddForm, setShowAddForm] = useState(false);
@@ -87,6 +87,24 @@ export default function BuyAndHoldConfigPanel({
     setStartDate(start.toISOString().slice(0, 10));
     setEndDate(end.toISOString().slice(0, 10));
     setActivePeriod('last12');
+  }
+
+  function handleSetLast6() {
+    const end = new Date();
+    const start = new Date();
+    start.setMonth(start.getMonth() - 6);
+    setStartDate(start.toISOString().slice(0, 10));
+    setEndDate(end.toISOString().slice(0, 10));
+    setActivePeriod('last6');
+  }
+
+  function handleSetLast3() {
+    const end = new Date();
+    const start = new Date();
+    start.setMonth(start.getMonth() - 3);
+    setStartDate(start.toISOString().slice(0, 10));
+    setEndDate(end.toISOString().slice(0, 10));
+    setActivePeriod('last3');
   }
 
   function handleStartEdit(cp: CashPosition) {
@@ -367,6 +385,20 @@ export default function BuyAndHoldConfigPanel({
             className={`flex-1 px-2 py-1 text-xs font-semibold rounded transition-colors ${activePeriod === 'last12' ? 'bg-sky-600 text-white' : 'bg-slate-700 hover:bg-sky-700 text-slate-300 hover:text-white'}`}
           >
             Last 12 Months
+          </button>
+        </div>
+        <div className="flex gap-1.5">
+          <button
+            onClick={handleSetLast6}
+            className={`flex-1 px-2 py-1 text-xs font-semibold rounded transition-colors ${activePeriod === 'last6' ? 'bg-sky-600 text-white' : 'bg-slate-700 hover:bg-sky-700 text-slate-300 hover:text-white'}`}
+          >
+            Last 6 Months
+          </button>
+          <button
+            onClick={handleSetLast3}
+            className={`flex-1 px-2 py-1 text-xs font-semibold rounded transition-colors ${activePeriod === 'last3' ? 'bg-sky-600 text-white' : 'bg-slate-700 hover:bg-sky-700 text-slate-300 hover:text-white'}`}
+          >
+            Last 3 Months
           </button>
         </div>
         <div>

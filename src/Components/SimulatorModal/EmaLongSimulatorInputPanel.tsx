@@ -37,7 +37,7 @@ export default function EmaLongSimulatorInputPanel({ onRun, onOptimizePeriod, lo
   const [initialPrice, setInitialPrice] = useState(0);
   const [showAdvanced, setShowAdvanced] = useState(false);
 
-  const [periodLow, setPeriodLow] = useState(2);
+  const [periodLow, setPeriodLow] = useState(10);
   const [periodHigh, setPeriodHigh] = useState(225);
   const [periodStep, setPeriodStep] = useState(1);
 

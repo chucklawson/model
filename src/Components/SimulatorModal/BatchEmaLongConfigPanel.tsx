@@ -38,7 +38,7 @@ export default function BatchEmaLongConfigPanel({
   const [commission, setCommission] = useState(EMA_DEFAULT_PARAMS.commission);
   const [buySlope, setBuySlope] = useState(EMA_DEFAULT_PARAMS.buySlope);
   const [sellSlope, setSellSlope] = useState(EMA_DEFAULT_PARAMS.sellSlope);
-  const [periodLow, setPeriodLow] = useState(2);
+  const [periodLow, setPeriodLow] = useState(10);
   const [periodHigh, setPeriodHigh] = useState(225);
   const [periodStep, setPeriodStep] = useState(1);
   const [showAdvanced, setShowAdvanced] = useState(false);

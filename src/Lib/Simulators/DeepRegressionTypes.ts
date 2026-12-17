@@ -30,7 +30,7 @@ export const DEEP_REGRESSION_DEFAULT_PARAMS: Omit<DeepRegressionParams, 'ticker'
   timeStopBars: 90,
   initialShares: 0,
   initialPrice: 0,
-  periodLow: 2,
+  periodLow: 10,
   periodHigh: 100,
   periodStep: 2,
 };
