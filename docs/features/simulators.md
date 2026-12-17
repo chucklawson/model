@@ -137,7 +137,7 @@ Below the **Run Simulation** button, a **Period Sweep** section lets you find th
 
 | Field | Default | Description |
 |-------|---------|-------------|
-| **Low** | 2 | Lowest EMA period to test |
+| **Low** | 10 | Lowest EMA period to test |
 | **High** | 225 | Highest EMA period to test |
 | **Step** | 1 | Increment between tested periods |
 
@@ -212,20 +212,20 @@ If a ticker cannot be processed, the Signal column shows a plain-language label:
 
 ## Batch EMA Long Optimizer
 
-Runs the EMA Long period optimizer (sweep 2–225, step 1) across every ticker in one or more of your portfolios, finding each ticker's best EMA period and reporting the current signal.
+Runs the EMA Long period optimizer (sweep 10–225, step 1) across every ticker in one or more of your portfolios, finding each ticker's best EMA period and reporting the current signal.
 
 ### How It Works
 
 For each ticker, the optimizer:
 1. Fetches ~210 days of warm-up data before the start date
-2. Runs the full period sweep (2–225 step 1) with the configured parameters
+2. Runs the full period sweep (10–225, step 1) with the configured parameters
 3. Selects the best-performing EMA period by total net P&L
 4. Runs a full simulation with that best period
 5. Computes the current BUY / SELL / HOLD signal from the final bar's EMA slope
 
 ### Configuration
 
-Same portfolio selection and parameter controls as the Batch Short Optimizer. By default **General**, **Reserve**, **Rollover**, and **Roth-JPM** are pre-selected. Start date defaults to 2 years before today; end date defaults to today — matching the Auto-Fit logic on the Portfolios page.
+Same portfolio selection and parameter controls as the Batch Short Optimizer. By default **General**, **Reserve**, **Rollover**, and **Roth-JPM** are pre-selected. Start date defaults to 1 year before today; end date defaults to today — matching the Auto-Fit logic on the Portfolios page.
 
 ### Results Table
 
@@ -296,13 +296,13 @@ The BUY / SELL / HOLD badge on the results bar reflects the current EMA slope re
 
 ## Batch EMA Short Optimizer
 
-Runs the EMA Short period optimizer (sweep 2–225, step 1) across every ticker in one or more of your portfolios, finding each ticker's best EMA period for the short-side strategy and reporting the current signal.
+Runs the EMA Short period optimizer (sweep 10–225, step 1) across every ticker in one or more of your portfolios, finding each ticker's best EMA period for the short-side strategy and reporting the current signal.
 
 ### How It Works
 
 For each ticker, the optimizer:
 1. Fetches ~210 days of warm-up data before the start date
-2. Runs the full period sweep (2–225, step 1) with the configured parameters
+2. Runs the full period sweep (10–225, step 1) with the configured parameters
 3. Selects the best-performing EMA period by total net P&L
 4. Runs a full simulation with that best period
 5. Computes the current SHORT / COVER / HOLD signal from the final bar's EMA slope
@@ -326,7 +326,7 @@ For each ticker, the optimizer:
 
 ## Batch EMA Long/Short Optimizer
 
-Runs the EMA Long/Short period optimizer (sweep 2–225, step 1) across every ticker in selected portfolios, finding each ticker's best always-in EMA period.
+Runs the EMA Long/Short period optimizer (sweep 10–225, step 1) across every ticker in selected portfolios, finding each ticker's best always-in EMA period.
 
 ### How It Works
 
@@ -356,7 +356,7 @@ Deep Regression is a walk-forward EMA optimization simulation. It eliminates loo
 ### How It Works
 
 For each trading day in the simulation range:
-1. The optimizer sweeps EMA periods 2–225 on all history **up to and including that day**
+1. The optimizer sweeps EMA periods 10–225 on all history **up to and including that day**
 2. The best period for that day is recorded
 3. The strategy's signal for that day is computed using that day's optimal period
 
@@ -385,7 +385,7 @@ Runs the Deep Regression walk-forward optimization across every ticker in one or
 
 ### How It Works
 
-For each ticker, runs the full Deep Regression — sweeping 2–225 EMA periods at every date in the simulation window. Reports the modal period (the period selected most often across all rolling windows) and the resulting simulation statistics.
+For each ticker, runs the full Deep Regression — sweeping 10–225 EMA periods at every date in the simulation window. Reports the modal period (the period selected most often across all rolling windows) and the resulting simulation statistics.
 
 ### Results Table
 
@@ -444,7 +444,18 @@ Each saved position has a checkbox (checked by default) to include or exclude it
 
 #### Date Range
 
-**Start Date** and **End Date** define the simulation period. Both default to a 2-year window ending today.
+**Start Date** and **End Date** define the simulation period. Both default to a 1-year window ending today.
+
+Four preset buttons let you jump to common periods instantly — the active preset is highlighted in blue:
+
+| Button | Sets date range to |
+|--------|--------------------|
+| **YTD** | January 1 of this year → today |
+| **Last 12 Months** | 12 months ago → today (default) |
+| **Last 6 Months** | 6 months ago → today |
+| **Last 3 Months** | 3 months ago → today |
+
+Editing the date fields manually clears the active preset indicator.
 
 #### Position Basis
 
@@ -453,17 +464,21 @@ Each saved position has a checkbox (checked by default) to include or exclude it
 | **Use actual share counts** (default) | Uses the real share quantities from your lots. Each ticker's starting value = shares × first open price in the date range. |
 | **Fixed $ per ticker** | Allocates the same dollar amount to every ticker at the start of the period (default $10,000). Useful for normalized comparisons regardless of actual holdings. |
 
+**Drop Boxed** (checkbox, default checked; hidden in Fixed $ per ticker mode): When enabled, the tool detects tickers where you hold both long and short lots (a "boxed" position) and reduces the simulated shares to the net long exposure (`long shares − short shares`). Tickers with net shares ≤ 0 are excluded entirely. This reflects the actual economic exposure rather than the gross share count. When unchecked, all lots are summed regardless of direction.
+
 #### Include Dividend Income
 
-Checked by default. When enabled, the tool fetches actual dividend payment history from the FMP API for each ticker over the simulation period and shows the cash income received in a **Dividends** column in the results table.
+Checked by default. When enabled, the tool fetches actual dividend payment history from the FMP API for each ticker over the simulation period and shows the cash income received in a **Dividends** column in the results table. Dividend income is also included in the **Portfolio Return** header stat when this checkbox is on.
 
-**Note on dividends and returns:** The equity curve and P&L figures use split- and dividend-adjusted prices, which already reflect total return including dividends. The Dividends column shows the actual cash payments received — it is informational and not added again to the chart.
+**Note on prices:** The equity curve and P&L figures use split- and dividend-adjusted prices, which reflect total return including dividends. The Dividends column shows the actual cash payments received as a separate line item.
 
 ---
 
 ### Running the Simulation
 
-Click **Run Buy & Hold**. The tool:
+Click **Run Buy & Hold**. At least one portfolio **or** at least one fixed-income position must be selected before the button is active. You can run with only fixed-income positions selected — useful for modeling a pure fixed-income scenario without any equities.
+
+The tool:
 
 1. Fetches historical price data for each ticker
 2. Computes starting equity, final equity, return %, and P&L per ticker
@@ -476,9 +491,12 @@ A progress bar and counter track completion. Results appear ticker by ticker as 
 
 ### Results
 
-#### Portfolio Return (Header)
+#### Portfolio Return and Capital Invested (Header)
 
-Shows the combined dollar P&L and percentage return across all completed tickers and any selected fixed-income positions, displayed in the header bar once results are ready.
+The header bar shows two summary stats once results are ready:
+
+- **Portfolio Return** — combined dollar P&L and percentage return across all completed tickers, selected fixed-income positions, and (when checked) dividend income.
+- **Capital Invested** — your actual dollars deployed: sum of each ticker's net invested cost plus total cash position principal. This is the real cost basis of the simulated portfolio, not the period-start market value.
 
 #### Equity Curve
 
@@ -491,53 +509,98 @@ The chart at the top of the results area shows combined portfolio value over tim
 
 Each row represents one instrument:
 
-**Ticker rows:**
+**Equity rows** (one per ticker):
 
 | Column | Description |
 |--------|-------------|
 | **Ticker** | Ticker symbol |
 | **Shares** | Number of shares held (or computed from fixed value) |
+| **Net Invested** | Your actual cost basis for this position — long lot average cost × net shares. Excludes short lots. Shown with a percentage of the total net invested across all tickers. |
+| **Pro Rated** | Period-start price × shares — the theoretical market value of the position at the start of the period. Shown with a percentage of total pro rated across all tickers. |
 | **Start Price** | Adjusted open price at the first bar in the date range |
 | **End Price** | Adjusted close price at the last bar in the date range |
 | **Return** | Percentage return over the period |
 | **Dividends** | Cash dividend income received (only shown when Include Dividend Income is checked) |
 | **P&L** | Dollar profit or loss |
-| **Final Value** | Ending portfolio value for this ticker |
+| **Final Value** | Ending portfolio value for this ticker, with its percentage of total portfolio final value |
 
-**Treasury / Money Market rows** (shown at the bottom, highlighted in blue):
+**Net Invested %** helps you gauge concentration risk. Equal weighting across all tickers is the target; a ticker with a significantly higher percentage than others represents an overweight position.
 
-| Column | Description |
-|--------|-------------|
-| **Name** | Position label |
-| **Shares** | Principal amount |
-| **Start Price** | Annual yield % |
-| **Return** | Interest earned as a % of principal over the simulation period |
-| **P&L** | Dollar interest earned (capped at maturity date if set) |
-| **Final Value** | Principal + interest earned |
+**Pro Rated %** reflects what the period-start price implies about allocation — useful for comparing how market price weight differs from your actual cost basis weight.
+
+**Final Value %** shows each position's share of the total ending portfolio value (equity + cash principal + cash interest).
 
 ---
 
-### Export CSV — Portfolio Weights
+#### Fixed Income Section
 
-After a simulation completes, the header shows a **Weight Date** picker and an **Export CSV** button.
+A separate grid below the equity table shows your selected Treasury and Money Market positions:
 
-**Weight Date** defaults to today. The export fetches the most recent closing price for each ticker at or before that date (looking back up to 10 days to handle weekends and holidays) and uses those prices to calculate current allocation weights. You can change the date to see historical weights.
+| Column | Description |
+|--------|-------------|
+| **Label** | Position name |
+| **Type** | Treasury or Money Market |
+| **Principal** | Dollar amount invested |
+| **Annual Yield** | Annual interest rate |
+| **Period Return** | Interest earned as a % of principal over the simulation period |
+| **Interest Earned** | Dollar interest earned (capped at maturity date if set) |
+| **Final Value** | Principal + interest earned, with its % of total portfolio final value |
 
-**What is exported:**
+The section header shows **Fixed Income Return** — the total interest earned across all selected cash positions.
 
-The downloaded file `buy-and-hold-weights.csv` contains:
+---
 
-| Row | Weight Calculation |
-|-----|-------------------|
-| Each ticker | `(shares × price on weight date) / total portfolio value` |
-| Each selected Treasury / MM position | `principal / total portfolio value` |
-| Dividends (if enabled and > 0) | `total dividend income / total portfolio value` |
+#### Dividends Section
 
-Total portfolio value = sum of all equity market values + sum of all selected cash position principals.
+When Include Dividend Income is checked and at least one ticker paid dividends, a compact table below the Fixed Income section lists each dividend-paying ticker and its total cash income for the period. The section header shows **Dividends Return** — the total dividend income across all tickers.
 
-**Using the export:**
+---
 
-Open the file in Excel or Google Sheets to see your current portfolio allocation as percentages. Use it to identify overweight positions, check drift from target allocations, or share with an advisor.
+#### Separator Note
+
+A line between the equity table and the two lower sections reads:
+
+> *The following two charts break out Fixed and Dividend income ($X which represents Y% of the profits generated)*
+
+This tells you at a glance how much of your total portfolio return came from income (fixed interest + dividends) versus equity appreciation.
+
+---
+
+### Export CSV
+
+After a simulation completes, the header shows an **Export CSV** button. The downloaded file `buy-and-hold-results.csv` mirrors everything visible on screen, structured for easy analysis in Excel or Google Sheets.
+
+**File structure:**
+
+1. **Summary rows** — the first two rows contain:
+   - `Portfolio Return:` with the combined P&L and percentage
+   - `Capital Invested:` with the total capital deployed
+
+2. **Equity section** — a header row followed by one row per ticker with these columns:
+
+   | Column | Notes |
+   |--------|-------|
+   | Ticker | |
+   | Shares | Fractional shares shown to 3 decimal places |
+   | Net Invested | Dollar amount |
+   | Net Invested % | Bare number (no % suffix) — sum to 100 across tickers |
+   | Pro Rated | Dollar amount |
+   | Pro Rated % | Bare number |
+   | Start Price | |
+   | End Price | |
+   | Return % | |
+   | Dividends | Only present when Include Dividend Income is checked |
+   | P&L | Signed dollar amount |
+   | Final Value | Dollar amount |
+   | Final Value % | Bare number |
+
+3. **Separator row** — matches the on-screen note about fixed and dividend income totals and their share of profits.
+
+4. **Fixed Income section** — a header row (with Fixed Income Return total) followed by one row per selected cash position: Label, Type, Principal, Annual Yield %, Period Return %, Interest Earned, Final Value, Final Value %.
+
+5. **Dividends section** (when Include Dividend Income is checked and dividends > 0) — a header row (with Dividends Return total) followed by one row per dividend-paying ticker.
+
+**Tip:** The percentage columns (Net Invested %, Pro Rated %, Final Value %) are exported as plain numbers without a `%` suffix so Excel can sum and chart them directly without conversion.
 
 ---
 
