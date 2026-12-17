@@ -5,7 +5,7 @@ import type { Portfolio, CashPosition } from '../../types';
 function defaultDates() {
   const end = new Date();
   const start = new Date();
-  start.setFullYear(end.getFullYear() - 2);
+  start.setFullYear(end.getFullYear() - 1);
   return {
     start: start.toISOString().slice(0, 10),
     end: end.toISOString().slice(0, 10),
@@ -55,6 +55,7 @@ export default function BuyAndHoldConfigPanel({
 }: Props) {
   const [startDate, setStartDate] = useState(DATES.start);
   const [endDate, setEndDate] = useState(DATES.end);
+  const [activePeriod, setActivePeriod] = useState<'ytd' | 'last12' | null>('last12');
   const [useFixed, setUseFixed] = useState(false);
   const [fixedValue, setFixedValue] = useState('10000');
   const [showAddForm, setShowAddForm] = useState(false);
@@ -76,6 +77,7 @@ export default function BuyAndHoldConfigPanel({
     const today = new Date();
     setStartDate(`${today.getFullYear()}-01-01`);
     setEndDate(today.toISOString().slice(0, 10));
+    setActivePeriod('ytd');
   }
 
   function handleSetLast12() {
@@ -84,6 +86,7 @@ export default function BuyAndHoldConfigPanel({
     start.setFullYear(start.getFullYear() - 1);
     setStartDate(start.toISOString().slice(0, 10));
     setEndDate(end.toISOString().slice(0, 10));
+    setActivePeriod('last12');
   }
 
   function handleStartEdit(cp: CashPosition) {
@@ -355,24 +358,24 @@ export default function BuyAndHoldConfigPanel({
         <div className="flex gap-1.5">
           <button
             onClick={handleSetYTD}
-            className="flex-1 px-2 py-1 bg-slate-700 hover:bg-sky-700 text-xs font-semibold text-slate-300 hover:text-white rounded transition-colors"
+            className={`flex-1 px-2 py-1 text-xs font-semibold rounded transition-colors ${activePeriod === 'ytd' ? 'bg-sky-600 text-white' : 'bg-slate-700 hover:bg-sky-700 text-slate-300 hover:text-white'}`}
           >
             YTD
           </button>
           <button
             onClick={handleSetLast12}
-            className="flex-1 px-2 py-1 bg-slate-700 hover:bg-sky-700 text-xs font-semibold text-slate-300 hover:text-white rounded transition-colors"
+            className={`flex-1 px-2 py-1 text-xs font-semibold rounded transition-colors ${activePeriod === 'last12' ? 'bg-sky-600 text-white' : 'bg-slate-700 hover:bg-sky-700 text-slate-300 hover:text-white'}`}
           >
             Last 12 Months
           </button>
         </div>
         <div>
           <label className={labelCls}>Start Date</label>
-          <input type="date" className={inputCls} value={startDate} onChange={e => setStartDate(e.target.value)} />
+          <input type="date" className={inputCls} value={startDate} onChange={e => { setStartDate(e.target.value); setActivePeriod(null); }} />
         </div>
         <div>
           <label className={labelCls}>End Date</label>
-          <input type="date" className={inputCls} value={endDate} onChange={e => setEndDate(e.target.value)} />
+          <input type="date" className={inputCls} value={endDate} onChange={e => { setEndDate(e.target.value); setActivePeriod(null); }} />
         </div>
       </div>
 

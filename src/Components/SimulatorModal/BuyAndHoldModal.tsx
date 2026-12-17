@@ -394,8 +394,8 @@ export default function BuyAndHoldModal({ onClose }: Props) {
     const fmt = (n: number) => n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
 
     const rows: string[] = [];
-    rows.push(`Portfolio Return:,${csvTotalDollarPnl >= 0 ? '+' : ''}${fmt(csvTotalDollarPnl)} (${csvTotalReturnPct >= 0 ? '+' : ''}${csvTotalReturnPct.toFixed(1)}%)`);
-    rows.push(`Capital Invested:,${fmt(csvCapitalInvested)}`);
+    rows.push(`Portfolio Return:,${escape(`${csvTotalDollarPnl >= 0 ? '+' : ''}${fmt(csvTotalDollarPnl)} (${csvTotalReturnPct >= 0 ? '+' : ''}${csvTotalReturnPct.toFixed(1)}%)`)}`);
+    rows.push(`Capital Invested:,${escape(fmt(csvCapitalInvested))}`);
     rows.push('');
 
     const headers = ['Ticker', 'Shares', 'Net Invested', 'Net Invested %',
@@ -430,7 +430,9 @@ export default function BuyAndHoldModal({ onClose }: Props) {
 
     if (cashRows.length > 0) {
       rows.push('');
-      rows.push('The following two sections break out Fixed and Dividend income');
+      const csvFixedDivTotal = csvCashInterest + csvDividends;
+      const csvFixedDivPct = csvTotalDollarPnl > 0 ? (csvFixedDivTotal / csvTotalDollarPnl * 100).toFixed(1) : '0.0';
+      rows.push(`The following two sections break out Fixed and Dividend income (${csvFixedDivTotal.toFixed(2)} which represents ${csvFixedDivPct}% of the profits generated)`);
       rows.push('');
       rows.push(`Fixed Income,Fixed Income Return: +${csvCashInterest.toFixed(2)}`);
       rows.push(['Label', 'Type', 'Principal', 'Annual Yield %', 'Period Return %', 'Interest Earned', 'Final Value', 'Final Value %'].join(','));
@@ -650,7 +652,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
 
             {(selectedCash.length > 0 && hasRun) || dividendRows.length > 0 ? (
               <div className="py-4 text-center text-sm text-slate-400 italic flex-shrink-0">
-                The following two charts break out Fixed and Dividend income
+                {`The following two charts break out Fixed and Dividend income (${(cashInterest + totalDividendIncome).toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })} which represents ${totalDollarPnl > 0 ? ((cashInterest + totalDividendIncome) / totalDollarPnl * 100).toFixed(1) : '0.0'}% of the profits generated)`}
               </div>
             ) : null}
 
