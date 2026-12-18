@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { X } from 'lucide-react';
+import { X, Download } from 'lucide-react';
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../../amplify/data/resource';
 import type { EmaSimulatorParams } from '../../Lib/Simulators/EmaSimulatorTypes';
@@ -56,6 +56,7 @@ export default function BatchEmaLongShortOptimizerModal({ onClose }: Props) {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [isFixedMode, setIsFixedMode] = useState(false);
+  const [lastRunParams, setLastRunParams] = useState<{ startDate: string; endDate: string; portfolios: string[] } | null>(null);
 
   useEffect(() => {
     const portfolioSub = client.models.Portfolio.observeQuery().subscribe({
@@ -161,6 +162,7 @@ export default function BatchEmaLongShortOptimizerModal({ onClose }: Props) {
     if (tickers.length === 0) return;
 
     setIsFixedMode(fixedValuePerTicker !== null);
+    setLastRunParams({ startDate: baseParams.startDate, endDate: baseParams.endDate, portfolios: [...selectedPortfolios] });
     setRunning(true);
     setProgress({ done: 0, total: tickers.length });
     setResults(tickers.map(ticker => ({
@@ -338,6 +340,81 @@ export default function BatchEmaLongShortOptimizerModal({ onClose }: Props) {
   const totalBuyHold = bhResults.reduce((s, r) => s + (r.bhDollar ?? 0), 0);
   const totalBhBase = bhResults.reduce((s, r) => s + r.bhBase, 0);
 
+  function handleExportCsv() {
+    if (doneResults.length === 0) return;
+
+    const q = (v: string | number) => {
+      const s = String(v);
+      return s.includes(',') || s.includes('"') ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const csvRow = (...cells: (string | number)[]) => cells.map(q).join(',');
+
+    const pnlPct = totalNetInvested > 0 ? totalNetPnlAll / totalNetInvested * 100 : 0;
+    const bhPct = totalBhBase > 0 ? totalBuyHold / totalBhBase * 100 : 0;
+
+    const lines: string[] = [
+      csvRow('Batch EMA Long/Short Optimizer'),
+      ...(lastRunParams ? [
+        csvRow('Run Date:', `${lastRunParams.startDate} to ${lastRunParams.endDate}`),
+        csvRow('Portfolios:', lastRunParams.portfolios.join(' / ')),
+      ] : []),
+      csvRow(
+        'Portfolio Net P&L:',
+        `${totalNetPnlAll >= 0 ? '+' : ''}${totalNetPnlAll.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}`,
+        `${pnlPct >= 0 ? '+' : ''}${pnlPct.toFixed(1)}%`,
+      ),
+      ...(bhResults.length > 0 ? [
+        csvRow(
+          'Buy & Hold:',
+          `${totalBuyHold >= 0 ? '+' : ''}${totalBuyHold.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}`,
+          `${bhPct >= 0 ? '+' : ''}${bhPct.toFixed(1)}%`,
+        ),
+      ] : []),
+      csvRow('Net Invested:', totalNetInvested.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })),
+      '',
+      csvRow(
+        'Ticker',
+        ...(!isFixedMode ? ['Shares'] : []),
+        'Net Invested', 'Net Invested %',
+        'Signal', 'Best EMA', 'Trades', 'Win Rate',
+        'Avg P&L', 'Total P&L', 'Total P&L %',
+        'Max Drawdown', 'Final Equity', 'Ticker Return %',
+      ),
+      ...doneResults.map(r => {
+        const signal = r.recommendation === 'buy' ? 'LONG'
+          : r.recommendation === 'sell' ? 'SHORT'
+          : r.recommendation === 'hold' ? 'HOLD' : '';
+        const niPct = totalNetInvested > 0 ? (r.netInvested / totalNetInvested * 100).toFixed(1) + '%' : '';
+        return csvRow(
+          r.ticker,
+          ...(!isFixedMode ? [Number.isInteger(r.shares) ? r.shares : r.shares.toFixed(3)] : []),
+          r.netInvested.toFixed(2),
+          niPct,
+          signal,
+          r.bestPeriod ?? '',
+          r.tradeCount,
+          (r.winRate * 100).toFixed(1) + '%',
+          r.avgPnl.toFixed(2),
+          r.totalNetPnl.toFixed(2),
+          (r.totalNetPnl / 10000 * 100).toFixed(1) + '%',
+          (-r.maxDrawdown).toFixed(2),
+          r.finalEquity.toFixed(2),
+          r.tickerReturn !== null ? r.tickerReturn.toFixed(1) + '%' : '',
+        );
+      }),
+    ];
+
+    const blob = new Blob([lines.join('\n')], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `batch-ema-long-short-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  }
+
   function errorLabel(msg?: string): string {
     if (!msg) return 'Error';
     if (msg.includes('warm-up') || msg.includes('indicators')) return 'Insufficient data';
@@ -364,7 +441,7 @@ export default function BatchEmaLongShortOptimizerModal({ onClose }: Props) {
               <span className="text-sm font-mono font-bold flex items-center gap-4">
                 <span className={totalNetPnlAll >= 0 ? 'text-green-400' : 'text-red-400'}>
                   Portfolio Net P&amp;L: {totalNetPnlAll >= 0 ? '+' : ''}{totalNetPnlAll.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
-                  {' '}({totalNetPnlAll >= 0 ? '+' : ''}{(totalNetPnlAll / (doneCount * 10_000) * 100).toFixed(1)}%)
+                  {' '}({totalNetPnlAll >= 0 ? '+' : ''}{(totalNetInvested > 0 ? totalNetPnlAll / totalNetInvested * 100 : 0).toFixed(1)}%)
                 </span>
                 {bhResults.length > 0 && (
                   <span className={totalBuyHold >= 0 ? 'text-green-400' : 'text-red-400'}>
@@ -373,6 +450,15 @@ export default function BatchEmaLongShortOptimizerModal({ onClose }: Props) {
                   </span>
                 )}
               </span>
+            )}
+            {doneCount > 0 && !running && (
+              <button
+                onClick={handleExportCsv}
+                className="flex items-center gap-1.5 px-3 py-1.5 text-xs bg-slate-700 hover:bg-slate-600 text-slate-200 rounded-lg transition-colors"
+              >
+                <Download size={13} />
+                Export CSV
+              </button>
             )}
             <button onClick={onClose} className="p-1.5 hover:bg-slate-700 rounded-lg transition-colors">
               <X size={20} />
