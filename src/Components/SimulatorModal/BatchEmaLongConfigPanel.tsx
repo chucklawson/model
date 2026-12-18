@@ -4,6 +4,7 @@ import type { EmaSimulatorParams } from '../../Lib/Simulators/EmaSimulatorTypes'
 import { EMA_DEFAULT_PARAMS } from '../../Lib/Simulators/EmaSimulatorTypes';
 import type { Portfolio } from '../../types';
 
+
 function defaultDates() {
   const end = new Date();
   const start = new Date();
@@ -20,7 +21,7 @@ interface Props {
   portfolios: Portfolio[];
   selectedPortfolios: string[];
   onTogglePortfolio: (name: string) => void;
-  onRun: (params: Omit<EmaSimulatorParams, 'ticker'>, periodLow: number, periodHigh: number, periodStep: number) => void;
+  onRun: (params: Omit<EmaSimulatorParams, 'ticker'>, periodLow: number, periodHigh: number, periodStep: number, fixedValuePerTicker: number | null, dropBoxed: boolean) => void;
   running: boolean;
 }
 
@@ -42,6 +43,9 @@ export default function BatchEmaLongConfigPanel({
   const [periodHigh, setPeriodHigh] = useState(225);
   const [periodStep, setPeriodStep] = useState(1);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [useFixed, setUseFixed] = useState(false);
+  const [fixedValue, setFixedValue] = useState('10000');
+  const [dropBoxed, setDropBoxed] = useState(true);
 
   // Advanced
   const [atrPeriod, setAtrPeriod] = useState(EMA_DEFAULT_PARAMS.atrPeriod);
@@ -50,6 +54,7 @@ export default function BatchEmaLongConfigPanel({
 
   const handleRun = () => {
     if (!startDate || !endDate || selectedPortfolios.length === 0) return;
+    const fixedValuePerTicker = useFixed ? (parseFloat(fixedValue) || 10_000) : null;
     onRun(
       {
         startDate,
@@ -69,6 +74,8 @@ export default function BatchEmaLongConfigPanel({
       periodLow,
       periodHigh,
       periodStep,
+      fixedValuePerTicker,
+      dropBoxed,
     );
   };
 
@@ -168,6 +175,41 @@ export default function BatchEmaLongConfigPanel({
               onChange={e => setPeriodStep(Number(e.target.value))} />
           </div>
         </div>
+      </div>
+
+      <div className="border-t border-slate-600 pt-2 flex flex-col gap-2">
+        <div className="text-xs text-slate-400">Position Basis</div>
+        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={useFixed}
+            onChange={e => setUseFixed(e.target.checked)}
+            className="accent-indigo-400 w-3.5 h-3.5"
+          />
+          Fixed $ per ticker
+        </label>
+        {useFixed ? (
+          <div>
+            <label className={labelCls}>Value per ticker ($)</label>
+            <input
+              type="number"
+              min="1"
+              className={inputCls}
+              value={fixedValue}
+              onChange={e => setFixedValue(e.target.value)}
+            />
+          </div>
+        ) : (
+          <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+            <input
+              type="checkbox"
+              checked={dropBoxed}
+              onChange={e => setDropBoxed(e.target.checked)}
+              className="accent-indigo-400 w-3.5 h-3.5"
+            />
+            Exclude Boxed
+          </label>
+        )}
       </div>
 
       <button

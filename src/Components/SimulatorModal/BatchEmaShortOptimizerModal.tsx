@@ -29,6 +29,10 @@ interface TickerResult {
   maxDrawdown: number;
   finalEquity: number;
   tickerReturn: number | null;
+  shares: number;
+  netInvested: number;
+  bhDollar: number | null;
+  bhBase: number;
   errorMsg?: string;
 }
 
@@ -51,6 +55,7 @@ export default function BatchEmaShortOptimizerModal({ onClose }: Props) {
   const [results, setResults] = useState<TickerResult[]>([]);
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
+  const [isFixedMode, setIsFixedMode] = useState(false);
 
   useEffect(() => {
     const portfolioSub = client.models.Portfolio.observeQuery().subscribe({
@@ -105,17 +110,57 @@ export default function BatchEmaShortOptimizerModal({ onClose }: Props) {
     );
   }, []);
 
-  const handleRun = useCallback(async (baseParams: Omit<EmaSimulatorParams, 'ticker'>, periodLow: number, periodHigh: number, periodStep: number) => {
-    const tickerSet = new Set<string>();
-    for (const lot of lots) {
-      if (lot.portfolios.some(p => selectedPortfolios.includes(p))) {
-        tickerSet.add(lot.ticker.toUpperCase());
+  const handleRun = useCallback(async (baseParams: Omit<EmaSimulatorParams, 'ticker'>, periodLow: number, periodHigh: number, periodStep: number, fixedValuePerTicker: number | null, dropBoxed: boolean) => {
+    const tickerSharesMap = new Map<string, number>();
+    const netInvestedMap = new Map<string, number>();
+
+    if (fixedValuePerTicker === null) {
+      if (dropBoxed) {
+        const longSharesMap = new Map<string, number>();
+        const shortSharesMap = new Map<string, number>();
+        const longCostMap = new Map<string, number>();
+        for (const lot of lots) {
+          if (lot.portfolios.some(p => selectedPortfolios.includes(p))) {
+            const t = lot.ticker.toUpperCase();
+            if (lot.isShort) {
+              shortSharesMap.set(t, (shortSharesMap.get(t) ?? 0) + lot.shares);
+            } else {
+              longSharesMap.set(t, (longSharesMap.get(t) ?? 0) + lot.shares);
+              longCostMap.set(t, (longCostMap.get(t) ?? 0) + lot.totalCost);
+            }
+          }
+        }
+        for (const [t, longShares] of longSharesMap) {
+          const net = longShares - (shortSharesMap.get(t) ?? 0);
+          if (net > 0) {
+            tickerSharesMap.set(t, net);
+            const longAvgCost = longShares > 0 ? (longCostMap.get(t) ?? 0) / longShares : 0;
+            netInvestedMap.set(t, longAvgCost * net);
+          }
+        }
+      } else {
+        for (const lot of lots) {
+          if (lot.portfolios.some(p => selectedPortfolios.includes(p))) {
+            const t = lot.ticker.toUpperCase();
+            tickerSharesMap.set(t, (tickerSharesMap.get(t) ?? 0) + lot.shares);
+            if (!lot.isShort) {
+              netInvestedMap.set(t, (netInvestedMap.get(t) ?? 0) + lot.totalCost);
+            }
+          }
+        }
+      }
+    } else {
+      for (const lot of lots) {
+        if (lot.portfolios.some(p => selectedPortfolios.includes(p))) {
+          tickerSharesMap.set(lot.ticker.toUpperCase(), 0);
+        }
       }
     }
-    const tickers = Array.from(tickerSet).sort();
 
+    const tickers = Array.from(tickerSharesMap.keys()).sort();
     if (tickers.length === 0) return;
 
+    setIsFixedMode(fixedValuePerTicker !== null);
     setRunning(true);
     setProgress({ done: 0, total: tickers.length });
     setResults(tickers.map(ticker => ({
@@ -131,6 +176,10 @@ export default function BatchEmaShortOptimizerModal({ onClose }: Props) {
       maxDrawdown: 0,
       finalEquity: 10_000,
       tickerReturn: null,
+      shares: fixedValuePerTicker === null ? (tickerSharesMap.get(ticker) ?? 0) : 0,
+      netInvested: fixedValuePerTicker !== null ? fixedValuePerTicker : (netInvestedMap.get(ticker) ?? 0),
+      bhDollar: null,
+      bhBase: fixedValuePerTicker !== null ? fixedValuePerTicker : 0,
     })));
 
     for (let i = 0; i < tickers.length; i++) {
@@ -210,8 +259,19 @@ export default function BatchEmaShortOptimizerModal({ onClose }: Props) {
         const simResult = runEmaShortSimulation(adjBars, indicators, divMap, bestParams);
         const summary = computeSummary(simResult.trades, simResult.equityCurve, simResult.startingEquity);
 
+        const firstOpen = displayRange[0].open;
+        const lastClose = displayRange[displayRange.length - 1].close;
         const tickerReturn = displayRange.length >= 2
-          ? (displayRange[displayRange.length - 1].close - displayRange[0].open) / displayRange[0].open * 100
+          ? (lastClose - firstOpen) / firstOpen * 100
+          : null;
+
+        const tShares = fixedValuePerTicker === null ? (tickerSharesMap.get(ticker) ?? 0) : 0;
+        const tNetInvested = fixedValuePerTicker !== null ? fixedValuePerTicker : (netInvestedMap.get(ticker) ?? 0);
+        const tBhBase = fixedValuePerTicker !== null ? fixedValuePerTicker : tShares * firstOpen;
+        const tBhDollar = tickerReturn !== null
+          ? fixedValuePerTicker !== null
+            ? tickerReturn / 100 * fixedValuePerTicker
+            : tShares * (lastClose - firstOpen)
           : null;
 
         const lastBar = displayRange[displayRange.length - 1];
@@ -250,6 +310,10 @@ export default function BatchEmaShortOptimizerModal({ onClose }: Props) {
             maxDrawdown: summary.maxDrawdown,
             finalEquity: simResult.finalEquity,
             tickerReturn,
+            shares: tShares,
+            netInvested: tNetInvested,
+            bhDollar: tBhDollar,
+            bhBase: tBhBase,
           } : r
         ));
       } catch (err) {
@@ -266,10 +330,13 @@ export default function BatchEmaShortOptimizerModal({ onClose }: Props) {
     setRunning(false);
   }, [lots, selectedPortfolios]);
 
-  const doneCount = results.filter(r => r.status === 'done').length;
-  const totalNetPnlAll = results.filter(r => r.status === 'done').reduce((s, r) => s + r.totalNetPnl, 0);
-  const bhResults = results.filter(r => r.status === 'done' && r.tickerReturn !== null);
-  const totalBuyHold = bhResults.reduce((s, r) => s + (r.tickerReturn! / 100 * 10_000), 0);
+  const doneResults = results.filter(r => r.status === 'done');
+  const doneCount = doneResults.length;
+  const totalNetPnlAll = doneResults.reduce((s, r) => s + r.totalNetPnl, 0);
+  const totalNetInvested = doneResults.reduce((s, r) => s + r.netInvested, 0);
+  const bhResults = doneResults.filter(r => r.bhDollar !== null);
+  const totalBuyHold = bhResults.reduce((s, r) => s + (r.bhDollar ?? 0), 0);
+  const totalBhBase = bhResults.reduce((s, r) => s + r.bhBase, 0);
 
   function errorLabel(msg?: string): string {
     if (!msg) return 'Error';
@@ -297,12 +364,12 @@ export default function BatchEmaShortOptimizerModal({ onClose }: Props) {
               <span className="text-sm font-mono font-bold flex items-center gap-4">
                 <span className={totalNetPnlAll >= 0 ? 'text-green-400' : 'text-red-400'}>
                   Portfolio Net P&amp;L: {totalNetPnlAll >= 0 ? '+' : ''}{totalNetPnlAll.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
-                  {' '}({totalNetPnlAll >= 0 ? '+' : ''}{(totalNetPnlAll / (doneCount * 10_000) * 100).toFixed(1)}%)
+                  {' '}({totalNetPnlAll >= 0 ? '+' : ''}{(totalNetInvested > 0 ? totalNetPnlAll / totalNetInvested * 100 : 0).toFixed(1)}%)
                 </span>
                 {bhResults.length > 0 && (
                   <span className={totalBuyHold >= 0 ? 'text-green-400' : 'text-red-400'}>
                     Buy &amp; Hold: {totalBuyHold >= 0 ? '+' : ''}{totalBuyHold.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
-                    {' '}({totalBuyHold >= 0 ? '+' : ''}{(totalBuyHold / (bhResults.length * 10_000) * 100).toFixed(1)}%)
+                    {' '}({totalBuyHold >= 0 ? '+' : ''}{(totalBhBase > 0 ? totalBuyHold / totalBhBase * 100 : 0).toFixed(1)}%)
                   </span>
                 )}
               </span>
@@ -359,6 +426,8 @@ export default function BatchEmaShortOptimizerModal({ onClose }: Props) {
                       <th className="px-3 py-2 font-semibold text-right">Max DD</th>
                       <th className="px-3 py-2 font-semibold text-right">Equity</th>
                       <th className="px-3 py-2 font-semibold text-right">Ticker Ret</th>
+                      {!isFixedMode && <th className="px-3 py-2 font-semibold text-right">Shares</th>}
+                      <th className="px-3 py-2 font-semibold text-right">Net Invested</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -414,6 +483,16 @@ export default function BatchEmaShortOptimizerModal({ onClose }: Props) {
                         <td className={`px-3 py-2 text-right font-mono ${r.tickerReturn !== null ? (r.tickerReturn >= 0 ? 'text-green-400' : 'text-red-400') : 'text-slate-500'}`}>
                           {r.tickerReturn !== null
                             ? `${r.tickerReturn >= 0 ? '+' : ''}${r.tickerReturn.toFixed(1)}%`
+                            : '—'}
+                        </td>
+                        {!isFixedMode && (
+                          <td className="px-3 py-2 text-right font-mono text-slate-300">
+                            {r.status === 'done' ? r.shares.toLocaleString('en-US', { maximumFractionDigits: 0 }) : '—'}
+                          </td>
+                        )}
+                        <td className="px-3 py-2 text-right font-mono text-slate-300">
+                          {r.status === 'done'
+                            ? r.netInvested.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })
                             : '—'}
                         </td>
                       </tr>
