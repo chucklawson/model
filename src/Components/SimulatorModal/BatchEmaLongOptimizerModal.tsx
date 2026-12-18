@@ -334,6 +334,7 @@ export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
   const doneCount = doneResults.length;
   const totalNetPnlAll = doneResults.reduce((s, r) => s + r.totalNetPnl, 0);
   const totalNetInvested = doneResults.reduce((s, r) => s + r.netInvested, 0);
+  const totalStartingEquity = doneResults.reduce((s, r) => s + r.bhBase, 0);
   const bhResults = doneResults.filter(r => r.bhDollar !== null);
   const totalBuyHold = bhResults.reduce((s, r) => s + (r.bhDollar ?? 0), 0);
   const totalBhBase = bhResults.reduce((s, r) => s + r.bhBase, 0);
@@ -364,7 +365,7 @@ export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
               <span className="text-sm font-mono font-bold flex items-center gap-4">
                 <span className={totalNetPnlAll >= 0 ? 'text-green-400' : 'text-red-400'}>
                   Portfolio Net P&amp;L: {totalNetPnlAll >= 0 ? '+' : ''}{totalNetPnlAll.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
-                  {' '}({totalNetPnlAll >= 0 ? '+' : ''}{(totalNetPnlAll / (doneCount * 10_000) * 100).toFixed(1)}%)
+                  {' '}({totalNetPnlAll >= 0 ? '+' : ''}{(totalStartingEquity > 0 ? totalNetPnlAll / totalStartingEquity * 100 : 0).toFixed(1)}%)
                 </span>
                 {bhResults.length > 0 && (
                   <span className={totalBuyHold >= 0 ? 'text-green-400' : 'text-red-400'}>
@@ -480,7 +481,7 @@ export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
                             <>
                               {r.totalNetPnl >= 0 ? '+' : ''}{r.totalNetPnl.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
                               <span className="text-slate-400 ml-1">
-                                ({r.totalNetPnl >= 0 ? '+' : ''}{(r.totalNetPnl / 10000 * 100).toFixed(1)}%)
+                                ({r.totalNetPnl >= 0 ? '+' : ''}{(r.bhBase > 0 ? r.totalNetPnl / r.bhBase * 100 : 0).toFixed(1)}%)
                               </span>
                             </>
                           ) : '—'}
