@@ -62,6 +62,7 @@ export default function BuyAndHoldConfigPanel({
   const [form, setForm] = useState(emptyForm);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editForm, setEditForm] = useState(emptyForm);
+  const [cashBulkState, setCashBulkState] = useState<'all' | 'none' | null>('all');
 
   const inputCls = 'w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-sky-400';
   const labelCls = 'text-xs text-slate-500 mb-0.5 block';
@@ -105,6 +106,21 @@ export default function BuyAndHoldConfigPanel({
     setStartDate(start.toISOString().slice(0, 10));
     setEndDate(end.toISOString().slice(0, 10));
     setActivePeriod('last3');
+  }
+
+  function handleIncludeAll() {
+    cashPositions.forEach(cp => { if (cp.id && !selectedCashIds.includes(cp.id)) onToggleCash(cp.id); });
+    setCashBulkState('all');
+  }
+
+  function handleExcludeAll() {
+    cashPositions.forEach(cp => { if (cp.id && selectedCashIds.includes(cp.id)) onToggleCash(cp.id); });
+    setCashBulkState('none');
+  }
+
+  function handleToggleCashItem(id: string) {
+    onToggleCash(id);
+    setCashBulkState(null);
   }
 
   function handleStartEdit(cp: CashPosition) {
@@ -188,6 +204,28 @@ export default function BuyAndHoldConfigPanel({
             <PlusCircle size={14} />
           </button>
         </div>
+        {cashPositions.length > 0 && (
+          <div className="flex gap-3 mb-1.5">
+            <label className="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={cashBulkState === 'all'}
+                onChange={handleIncludeAll}
+                className="accent-sky-400 w-3.5 h-3.5"
+              />
+              Include All
+            </label>
+            <label className="flex items-center gap-1.5 text-xs text-slate-400 cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={cashBulkState === 'none'}
+                onChange={handleExcludeAll}
+                className="accent-sky-400 w-3.5 h-3.5"
+              />
+              Exclude All
+            </label>
+          </div>
+        )}
 
         {cashPositions.length === 0 && !showAddForm && (
           <div className="text-xs text-slate-500 italic">No positions yet</div>
@@ -268,7 +306,7 @@ export default function BuyAndHoldConfigPanel({
                   <input
                     type="checkbox"
                     checked={selectedCashIds.includes(cp.id!)}
-                    onChange={() => onToggleCash(cp.id!)}
+                    onChange={() => handleToggleCashItem(cp.id!)}
                     className="accent-sky-400 w-3.5 h-3.5 flex-shrink-0"
                   />
                   <div className="flex-1 min-w-0">
