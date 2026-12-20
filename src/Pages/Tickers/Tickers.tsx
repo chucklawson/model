@@ -17,7 +17,8 @@ import {
   Download,
   Percent
 } from 'lucide-react';
-import type { TickerSummary, LotFormData, Ticker } from '../../types';
+import type { TickerSummary, LotFormData, Ticker, TickerLot } from '../../types';
+import { useSnapshot } from '../../contexts/SnapshotContext';
 import { calculateTickerSummaries, calculateDividendMetrics } from '../../utils/tickerCalculations';
 import { exportAllTickers } from '../../utils/tickerExporter';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
@@ -53,6 +54,7 @@ interface LegacyLot {
   const [showPerformanceModal, setShowPerformanceModal] = useState(false);
 
   const { lots, portfolios, tickers, loading, error: holdingsError, isSnapshotMode } = useHoldings();
+  const { updateSnapshotLots, snapshotLots } = useSnapshot();
   const [error, setError] = useState<string | null>(null);
   const displayError = error ?? holdingsError;
 
@@ -162,10 +164,23 @@ interface LegacyLot {
   };
 
   const handleSaveLot = async (lotData: LotFormData, lotId?: string) => {
-    if (isSnapshotMode) return;
-    try {
-      const totalCost = lotData.shares * lotData.costPerShare;
+    const totalCost = lotData.shares * lotData.costPerShare;
 
+    if (isSnapshotMode) {
+      try {
+        const updated: TickerLot[] = lotId
+          ? snapshotLots.map(l => l.id === lotId ? { ...l, ...lotData, totalCost } : l)
+          : [...snapshotLots, { ...lotData, totalCost, id: `snap-${Date.now()}` }];
+        await updateSnapshotLots(updated);
+      } catch (err) {
+        logger.error({ error: err, lotData }, 'Failed to save lot in snapshot');
+        setError('Failed to save lot');
+        throw err;
+      }
+      return;
+    }
+
+    try {
       if (lotId) {
         await client.models.TickerLot.update({
           id: lotId,
@@ -202,7 +217,16 @@ interface LegacyLot {
   };
 
   const handleDeleteLot = async (id: string) => {
-    if (isSnapshotMode) return;
+    if (isSnapshotMode) {
+      try {
+        await updateSnapshotLots(snapshotLots.filter(l => l.id !== id));
+      } catch (err) {
+        logger.error({ error: err, lotId: id }, 'Failed to delete lot from snapshot');
+        setError('Failed to delete lot');
+        throw err;
+      }
+      return;
+    }
     try {
       await client.models.TickerLot.delete({ id });
     } catch (err) {
@@ -213,7 +237,17 @@ interface LegacyLot {
   };
 
   const handleDeleteSelected = async (ids: string[]) => {
-    if (isSnapshotMode) return;
+    if (isSnapshotMode) {
+      try {
+        const idSet = new Set(ids);
+        await updateSnapshotLots(snapshotLots.filter(l => !idSet.has(l.id ?? '')));
+      } catch (err) {
+        logger.error({ error: err, lotCount: ids.length }, 'Failed to bulk delete lots from snapshot');
+        setError('Failed to delete selected lots');
+        throw err;
+      }
+      return;
+    }
     try {
       for (const id of ids) {
         await client.models.TickerLot.delete({ id });
@@ -385,31 +419,31 @@ interface LegacyLot {
                   Refresh
                 </button>
                 {!isSnapshotMode && (
-                  <>
-                    <button
-                      onClick={() => setShowPortfolioManager(true)}
-                      className="bg-white bg-opacity-20 text-blue-500 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
-                    >
-                      <Settings size={16} />
-                      Manage Portfolios
-                    </button>
-                    <button
-                      onClick={() => setShowImportModal(true)}
-                      className="bg-white bg-opacity-20 text-blue-500 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
-                    >
-                      <Upload size={16} />
-                      Import CSV
-                    </button>
-                    {/* Vanguard tab temporarily hidden - code preserved for future use */}
-                    {/* <button
-                      onClick={() => setShowVanguardTextModal(true)}
-                      className="bg-white bg-opacity-20 text-purple-600 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
-                    >
-                      <TrendingUp size={16} />
-                      Vanguard
-                    </button> */}
-                  </>
+                  <button
+                    onClick={() => setShowPortfolioManager(true)}
+                    className="bg-white bg-opacity-20 text-blue-500 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
+                  >
+                    <Settings size={16} />
+                    Manage Portfolios
+                  </button>
                 )}
+                {!isSnapshotMode && (
+                  <button
+                    onClick={() => setShowImportModal(true)}
+                    className="bg-white bg-opacity-20 text-blue-500 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
+                  >
+                    <Upload size={16} />
+                    Import CSV
+                  </button>
+                )}
+                {/* Vanguard tab temporarily hidden - code preserved for future use */}
+                {/* <button
+                  onClick={() => setShowVanguardTextModal(true)}
+                  className="bg-white bg-opacity-20 text-purple-600 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
+                >
+                  <TrendingUp size={16} />
+                  Vanguard
+                </button> */}
                 <button
                   onClick={handleExportTickers}
                   className="bg-white bg-opacity-20 text-green-500 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
@@ -424,15 +458,13 @@ interface LegacyLot {
                   <TrendingUp size={16} />
                   Performance
                 </button>
-                {!isSnapshotMode && (
-                  <button
-                    onClick={() => setSelectedTicker('NEW')}
-                    className="bg-white text-blue-600 px-4 py-1.5 rounded-lg font-semibold hover:bg-blue-50 transition-all flex items-center gap-1.5 shadow-lg text-sm whitespace-nowrap flex-shrink-0"
-                  >
-                    <Plus size={18} />
-                    Add First Lot
-                  </button>
-                )}
+                <button
+                  onClick={() => setSelectedTicker('NEW')}
+                  className="bg-white text-blue-600 px-4 py-1.5 rounded-lg font-semibold hover:bg-blue-50 transition-all flex items-center gap-1.5 shadow-lg text-sm whitespace-nowrap flex-shrink-0"
+                >
+                  <Plus size={18} />
+                  Add First Lot
+                </button>
             </div>
           </div>
 

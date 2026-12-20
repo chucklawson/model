@@ -1,7 +1,11 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useState, useMemo } from 'react';
+import { createContext, useContext, useState, useMemo, useCallback } from 'react';
 import type { ReactNode } from 'react';
+import { generateClient } from 'aws-amplify/data';
+import type { Schema } from '../../amplify/data/resource';
 import type { PortfolioSnapshot, TickerLot, CashPosition, Portfolio } from '../types';
+
+const client = generateClient<Schema>();
 
 interface SnapshotContextValue {
   activeSnapshot: PortfolioSnapshot | null;
@@ -10,6 +14,7 @@ interface SnapshotContextValue {
   snapshotLots: TickerLot[];
   snapshotCashPositions: CashPosition[];
   snapshotPortfolios: Portfolio[];
+  updateSnapshotLots: (lots: TickerLot[]) => Promise<void>;
 }
 
 const SnapshotContext = createContext<SnapshotContextValue | null>(null);
@@ -46,6 +51,13 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
     }
   }, [activeSnapshot]);
 
+  const updateSnapshotLots = useCallback(async (lots: TickerLot[]) => {
+    if (!activeSnapshot) return;
+    const lotsJson = JSON.stringify(lots);
+    await client.models.PortfolioSnapshot.update({ id: activeSnapshot.id, lotsJson });
+    setActiveSnapshot({ ...activeSnapshot, lotsJson });
+  }, [activeSnapshot]);
+
   return (
     <SnapshotContext.Provider value={{
       activeSnapshot,
@@ -54,6 +66,7 @@ export function SnapshotProvider({ children }: { children: ReactNode }) {
       snapshotLots,
       snapshotCashPositions,
       snapshotPortfolios,
+      updateSnapshotLots,
     }}>
       {children}
     </SnapshotContext.Provider>
