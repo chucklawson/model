@@ -1,26 +1,16 @@
-/* eslint-disable react-hooks/exhaustive-deps */
 import { useState, useEffect, useMemo } from 'react';
-import { generateClient } from 'aws-amplify/data';
-import type { Schema } from '../../../amplify/data/resource';
 import upGreenRight from '../../Images/UpGreenRight.png'
 import downRedRight from '../../Images/DownRedRight.png'
 import BasicTickerEvaluation from '../../Components/BasicTickerEvaluation/BasicTickerEvaluation'
 import PortfolioFilter from '../../Components/PortfolioFilter';
-import type { TickerLot, Ticker, Portfolio } from '../../types';
 import { calculateCurrentHoldings } from '../../utils/currentHoldingsCalculations';
 import { calculateTickerSummaries, calculateDividendMetrics } from '../../utils/tickerCalculations';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { STORAGE_KEYS, STORAGE_VERSIONS } from '../../utils/localStorage';
+import { useHoldings } from '../../hooks/useHoldings';
 
 function FlexiblePortfolio() {
-  const client = generateClient<Schema>();
-
-  // Database state
-  const [lots, setLots] = useState<TickerLot[]>([]);
-  const [tickers, setTickers] = useState<Ticker[]>([]);
-  const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const { lots, tickers, portfolios, loading, error } = useHoldings();
 
   // Portfolio filter state (persists to localStorage)
   const [selectedPortfolios, setSelectedPortfolios] = useLocalStorage<string[]>(
@@ -80,83 +70,6 @@ function FlexiblePortfolio() {
   const onSetSlope = (slopeIn:number) => {
     setSlope(slopeIn)
   }
-
-  // Load ticker lots, tickers, and portfolios from database with real-time subscriptions
-  useEffect(() => {
-    // Subscribe to TickerLot changes
-    const lotSub = client.models.TickerLot.observeQuery().subscribe({
-      next: ({ items }) => {
-        const tickerLots: TickerLot[] = items
-          .filter((item) => item !== null)
-          .map((item) => ({
-            id: item.id,
-            ticker: item.ticker,
-            shares: item.shares,
-            costPerShare: item.costPerShare,
-            purchaseDate: item.purchaseDate,
-            portfolios: (item.portfolios ?? []).filter((p: string | null): p is string => p !== null),
-            calculateAccumulatedProfitLoss: item.calculateAccumulatedProfitLoss ?? true,
-            isDividend: item.isDividend ?? false,
-            isShort: item.isShort ?? false,
-            baseYield: item.baseYield ?? 0,
-            notes: item.notes ?? '',
-            totalCost: item.totalCost ?? item.shares * item.costPerShare,
-            createdAt: item.createdAt ?? undefined,
-            updatedAt: item.updatedAt ?? undefined,
-            owner: item.owner ?? undefined,
-          }));
-        setLots(tickerLots);
-        setLoading(false);
-      },
-      error: (err: Error) => {
-        console.error('Subscription error:', err);
-        setError('Failed to load ticker lots');
-        setLoading(false);
-      },
-    });
-
-    // Subscribe to Ticker changes
-    const tickerSub = client.models.Ticker.observeQuery().subscribe({
-      next: ({ items }) => {
-        const tickerList: Ticker[] = items
-          .filter(item => item !== null)
-          .map((item) => ({
-            id: item.id,
-            symbol: item.symbol,
-            companyName: item.companyName ?? '',
-            baseYield: item.baseYield ?? 0,
-            expectedFiveYearGrowth: item.expectedFiveYearGrowth ?? 0,
-            createdAt: item.createdAt ?? undefined,
-            updatedAt: item.updatedAt ?? undefined,
-            owner: item.owner ?? undefined,
-          }));
-        setTickers(tickerList);
-      },
-      error: (err: Error) => console.error('Ticker subscription error:', err),
-    });
-
-    // Subscribe to Portfolio changes
-    const portfolioSub = client.models.Portfolio.observeQuery().subscribe({
-      next: ({ items }) => {
-        const portfolioList: Portfolio[] = items.map((item) => ({
-          id: item.id,
-          name: item.name,
-          description: item.description ?? '',
-          createdAt: item.createdAt ?? undefined,
-          updatedAt: item.updatedAt ?? undefined,
-          owner: item.owner ?? undefined,
-        }));
-        setPortfolios(portfolioList);
-      },
-      error: (err: Error) => console.error('Portfolio subscription error:', err),
-    });
-
-    return () => {
-      lotSub.unsubscribe();
-      tickerSub.unsubscribe();
-      portfolioSub.unsubscribe();
-    };
-  }, []);
 
   // Clean up selected portfolios if they've been deleted
   useEffect(() => {

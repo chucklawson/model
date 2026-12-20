@@ -10,6 +10,7 @@ import type { Portfolio, TickerLot, CashPosition } from '../../types';
 import BuyAndHoldConfigPanel from './BuyAndHoldConfigPanel';
 import SimulatorEquityCurve from './SimulatorEquityCurve';
 import logger from '../../utils/logger';
+import { useSnapshot } from '../../contexts/SnapshotContext';
 
 interface TickerResult {
   ticker: string;
@@ -34,6 +35,7 @@ interface Props {
 const client = generateClient<Schema>();
 
 export default function BuyAndHoldModal({ onClose }: Props) {
+  const { isSnapshotMode, snapshotLots, snapshotPortfolios, snapshotCashPositions } = useSnapshot();
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
   const [lots, setLots] = useState<TickerLot[]>([]);
   const [selectedPortfolios, setSelectedPortfolios] = useState<string[]>(['General', 'Reserve', 'Rollover', 'Roth-JPM']);
@@ -48,6 +50,14 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   const [dropBoxed, setDropBoxed] = useState(true);
 
   useEffect(() => {
+    if (isSnapshotMode) {
+      setLots(snapshotLots);
+      setPortfolios(snapshotPortfolios);
+      setCashPositions(snapshotCashPositions);
+      setSelectedCashIds(snapshotCashPositions.map(cp => cp.id!).filter(Boolean));
+      return;
+    }
+
     const portfolioSub = client.models.Portfolio.observeQuery().subscribe({
       next: ({ items }) => {
         setPortfolios(items.map(item => ({
@@ -118,7 +128,7 @@ export default function BuyAndHoldModal({ onClose }: Props) {
       lotSub.unsubscribe();
       cashSub.unsubscribe();
     };
-  }, []);
+  }, [isSnapshotMode, snapshotLots, snapshotPortfolios, snapshotCashPositions]);
 
   const handleTogglePortfolio = useCallback((name: string) => {
     setSelectedPortfolios(prev =>
@@ -131,12 +141,14 @@ export default function BuyAndHoldModal({ onClose }: Props) {
   }, []);
 
   const handleCreateCash = useCallback(async (pos: Omit<CashPosition, 'id' | 'createdAt' | 'updatedAt' | 'owner'>) => {
+    if (isSnapshotMode) return;
     await client.models.CashPosition.create(pos);
-  }, []);
+  }, [isSnapshotMode]);
 
   const handleDeleteCash = useCallback(async (id: string) => {
+    if (isSnapshotMode) return;
     await client.models.CashPosition.delete({ id });
-  }, []);
+  }, [isSnapshotMode]);
 
   const handleUpdateCash = useCallback(async (id: string, updates: Partial<Omit<CashPosition, 'id' | 'createdAt' | 'updatedAt' | 'owner'>>) => {
     await client.models.CashPosition.update({ id, ...updates });

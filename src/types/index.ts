@@ -145,5 +145,18 @@ export interface CashPosition {
   owner?: string;
 }
 
+export interface PortfolioSnapshot {
+  id: string;
+  name: string;
+  description?: string;
+  capturedAt: string;
+  lotsJson: string;
+  cashPositionsJson: string;
+  portfoliosJson: string;
+  createdAt?: string;
+  updatedAt?: string;
+  owner?: string;
+}
+
 // YTD Performance Types
 export type { YTDTickerPerformance, YTDPortfolioPerformance, HistoricalPrice } from './ytd';

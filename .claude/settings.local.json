@@ -131,7 +131,10 @@
       "Bash(echo \"LINT_EXIT:$?\")",
       "Bash(Select-Object -First 20)",
       "Bash(Sort-Object FullName)",
-      "Bash(Select-Object -ExpandProperty FullName)"
+      "Bash(Select-Object -ExpandProperty FullName)",
+      "Bash(claude --version)",
+      "Bash(claude auth *)",
+      "Bash(not exist *)"
     ],
     "deny": [],
     "ask": []

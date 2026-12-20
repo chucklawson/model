@@ -14,6 +14,8 @@ import Simulators from "./Pages/Simulators/Simulators";
 import SettingsPage from "./Pages/Settings/Settings";
 import Help from "./Pages/Help/Help";
 import ErrorBoundary from "./Components/ErrorBoundary/ErrorBoundary";
+import SnapshotsPage from "./Pages/Snapshots/Snapshots";
+import { SnapshotProvider } from "./contexts/SnapshotContext";
 
 
 function App() {
@@ -37,16 +39,19 @@ function App() {
               {path: '/historicaldividendentries', element: <HistoricalDividends/>},
               {path: '/help', element: <Help/>},
               {path: '/settings', element: <SettingsPage/>},
+              {path: '/snapshots', element: <SnapshotsPage/>},
             ]
           },
         ]);
 
         return (
-          <ErrorBoundary>
-            <div className="App">
-              <RouterProvider router={router}/>
-            </div>
-          </ErrorBoundary>
+          <SnapshotProvider>
+            <ErrorBoundary>
+              <div className="App">
+                <RouterProvider router={router}/>
+              </div>
+            </ErrorBoundary>
+          </SnapshotProvider>
         );
       }}
     </Authenticator>

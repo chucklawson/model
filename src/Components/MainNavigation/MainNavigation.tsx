@@ -5,6 +5,7 @@ import clipboard from '../../Images/clipboard.png'
 import math from '../../Images/math.ico'
 import robot from '../../Images/robot.png'
 import budget from '../../Images/budget.png'
+import { Camera } from 'lucide-react'
 
 interface MainNavigationProps {
   signOut?: () => void;
@@ -29,6 +30,7 @@ function MainNavigation({ signOut }: MainNavigationProps){
               <Tab pagePath='/historicaldividendentries' tabImage = {budget} tabText='Dividends' tabWidth='185px'/>
               <Tab pagePath='/help' tabImage={clipboard} tabText='Help' tabWidth='145px'/>
               <Tab pagePath='/settings' tabImage={clipboard} tabText='Settings' tabWidth='160px'/>
+              <Tab pagePath='/snapshots' tabIcon={<Camera size={20}/>} tabText='Snapshots' tabWidth='175px'/>
             </div>
 
             {/* Sign out button on the right side */}

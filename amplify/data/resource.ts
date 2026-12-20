@@ -58,6 +58,17 @@ const schema = a.schema({
       portfolios: a.string().array(),
     })
     .authorization((allow) => [allow.owner()]),
+
+  PortfolioSnapshot: a
+    .model({
+      name: a.string().required(),
+      description: a.string(),
+      capturedAt: a.datetime().required(),
+      lotsJson: a.string().required(),
+      cashPositionsJson: a.string().required(),
+      portfoliosJson: a.string().required(),
+    })
+    .authorization((allow) => [allow.owner()]),
 });
 
 

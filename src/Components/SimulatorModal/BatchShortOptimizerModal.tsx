@@ -12,6 +12,7 @@ import type HistoricalPriceFull_V3 from '../../Lib/HistoricalPriceFull_V3';
 import type { Portfolio, TickerLot } from '../../types';
 import BatchShortConfigPanel from './BatchShortConfigPanel';
 import logger from '../../utils/logger';
+import { useSnapshot } from '../../contexts/SnapshotContext';
 
 interface DividendRecord { date: string; dividend: number; }
 
@@ -42,6 +43,7 @@ interface Props {
 const client = generateClient<Schema>();
 
 export default function BatchShortOptimizerModal({ onClose }: Props) {
+  const { isSnapshotMode, snapshotLots, snapshotPortfolios } = useSnapshot();
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
   const [lots, setLots] = useState<TickerLot[]>([]);
   const [selectedPortfolios, setSelectedPortfolios] = useState<string[]>(['General', 'Advisor']);
@@ -49,8 +51,14 @@ export default function BatchShortOptimizerModal({ onClose }: Props) {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
 
-  // Subscribe to portfolios and lots
+  // Subscribe to portfolios and lots (or seed from snapshot)
   useEffect(() => {
+    if (isSnapshotMode) {
+      setLots(snapshotLots);
+      setPortfolios(snapshotPortfolios);
+      return;
+    }
+
     const portfolioSub = client.models.Portfolio.observeQuery().subscribe({
       next: ({ items }) => {
         setPortfolios(items.map(item => ({
@@ -95,7 +103,7 @@ export default function BatchShortOptimizerModal({ onClose }: Props) {
       portfolioSub.unsubscribe();
       lotSub.unsubscribe();
     };
-  }, []);
+  }, [isSnapshotMode, snapshotLots, snapshotPortfolios]);
 
   const handleTogglePortfolio = useCallback((name: string) => {
     setSelectedPortfolios(prev =>

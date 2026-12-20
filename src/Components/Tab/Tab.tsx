@@ -1,21 +1,19 @@
+import type { ReactNode } from 'react';
 import { NavLink} from 'react-router-dom'
 
 interface TabData{
   pagePath:string,
-    tabImage:string,
-    tabText:string,
-    tabWidth:string,
+  tabImage?: string,
+  tabIcon?: ReactNode,
+  tabText:string,
+  tabWidth:string,
 }
 
-//const Tab = props => {
-//<img src={props.tabImage} className="inline-block w-7 h-7 p-1 mx-2 my-1" alt=""></img>
-
 const Tab = (props:TabData) => {
-    //console.log('props.pagePath: ' + props.pagePath)
   return (
 
         <li className='font-bold' style={{ width: props.tabWidth}}>
-                <NavLink to= {props.pagePath} style={({ isActive }) => ( 
+                <NavLink to= {props.pagePath} style={({ isActive }) => (
                     { color: isActive ? 'Coral': 'DimGrey' } )}>
 
 
@@ -23,11 +21,14 @@ const Tab = (props:TabData) => {
                                     transition ease-in-out delay-150 hover:-translate-y-1
                                     hover:scale-110 hover:bg-green-200 duration-300'>
 
-                  <img src={props.tabImage} className="inline-block w-7 h-7 p-1 mx-2 my-1" alt=""></img>
-                
+                  {props.tabIcon
+                    ? <span className="inline-block w-7 h-7 p-1 mx-2 my-1 align-middle">{props.tabIcon}</span>
+                    : <img src={props.tabImage} className="inline-block w-7 h-7 p-1 mx-2 my-1" alt=""/>
+                  }
+
                 <span className='inline-block'>{props.tabText}</span>
-                
-                </div>   
+
+                </div>
                 </NavLink>
         </li>
     );

@@ -17,11 +17,12 @@ import {
   Download,
   Percent
 } from 'lucide-react';
-import type { TickerLot, TickerSummary, LotFormData, Portfolio, Ticker } from '../../types';
+import type { TickerSummary, LotFormData, Ticker } from '../../types';
 import { calculateTickerSummaries, calculateDividendMetrics } from '../../utils/tickerCalculations';
 import { exportAllTickers } from '../../utils/tickerExporter';
 import { useLocalStorage } from '../../hooks/useLocalStorage';
 import { STORAGE_KEYS, STORAGE_VERSIONS } from '../../utils/localStorage';
+import { useHoldings } from '../../hooks/useHoldings';
 import TickerSummarySpreadsheet from '../../Components/TickerSummarySpreadsheet';
 import TickerDetailModal from '../../Components/TickerDetailModal';
 import NewTickerModal from '../../Components/NewTickerModal';
@@ -44,17 +45,16 @@ interface LegacyLot {
   const location = useLocation();
   const previousPathRef = useRef<string>('');
   const previousSelectedTickerRef = useRef<string | null>(null);
-  const [lots, setLots] = useState<TickerLot[]>([]);
-  const [tickers, setTickers] = useState<Ticker[]>([]);
   const [summaries, setSummaries] = useState<TickerSummary[]>([]);
   const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-  const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
   const [showPortfolioManager, setShowPortfolioManager] = useState(false);
   const [showImportModal, setShowImportModal] = useState(false);
   const [showVanguardTextModal, setShowVanguardTextModal] = useState(false);
   const [showPerformanceModal, setShowPerformanceModal] = useState(false);
+
+  const { lots, portfolios, tickers, loading, error: holdingsError, isSnapshotMode } = useHoldings();
+  const [error, setError] = useState<string | null>(null);
+  const displayError = error ?? holdingsError;
 
   // Portfolio filter state (persists to localStorage)
   const [selectedPortfolios, setSelectedPortfolios] = useLocalStorage<string[]>(
@@ -75,85 +75,12 @@ interface LegacyLot {
     );
   }, [lots, selectedPortfolios]);
 
+  // Run legacy data migration only in live mode
   useEffect(() => {
-    initializeDefaultPortfolio();
-    loadLots();
-    loadPortfolios();
-    loadTickers();
-
-    // Subscribe to real-time updates
-    const subscription = client.models.TickerLot.observeQuery().subscribe({
-      next: ({ items }) => {
-        const tickerLots: TickerLot[] = items
-          .filter((item) => item !== null)
-          .map((item) => ({
-            id: item.id,
-            ticker: item.ticker,
-            shares: item.shares,
-            costPerShare: item.costPerShare,
-            purchaseDate: item.purchaseDate,
-            portfolios: (item.portfolios ?? []).filter((p: string | null): p is string => p !== null),
-            calculateAccumulatedProfitLoss: item.calculateAccumulatedProfitLoss ?? true,
-            isDividend: item.isDividend ?? false,
-            isShort: item.isShort ?? false,
-            baseYield: item.baseYield ?? 0,
-            notes: item.notes ?? '',
-            totalCost: item.totalCost ?? item.shares * item.costPerShare,
-            createdAt: item.createdAt ?? undefined,
-            updatedAt: item.updatedAt ?? undefined,
-            owner: item.owner ?? undefined,
-          }));
-        setLots(tickerLots);
-        setLoading(false);
-      },
-      error: (err: Error) => {
-        logger.error({ error: err }, 'TickerLot subscription error');
-        setError('Failed to sync data');
-      },
-    });
-
-    // Portfolio subscription
-    const portfolioSub = client.models.Portfolio.observeQuery().subscribe({
-      next: ({ items }) => {
-        const portfolioList: Portfolio[] = items.map((item) => ({
-          id: item.id,
-          name: item.name,
-          description: item.description ?? '',
-          createdAt: item.createdAt ?? undefined,
-          updatedAt: item.updatedAt ?? undefined,
-          owner: item.owner ?? undefined,
-        }));
-        setPortfolios(portfolioList);
-      },
-      error: (err: Error) => logger.error({ error: err }, 'Portfolio subscription error'),
-    });
-
-    // Ticker subscription
-    const tickerSub = client.models.Ticker.observeQuery().subscribe({
-      next: ({ items }) => {
-        const tickerList: Ticker[] = items
-          .filter(item => item !== null)
-          .map((item) => ({
-            id: item.id,
-            symbol: item.symbol,
-            companyName: item.companyName ?? '',
-            baseYield: item.baseYield ?? 0,
-            expectedFiveYearGrowth: item.expectedFiveYearGrowth ?? 0,
-            createdAt: item.createdAt ?? undefined,
-            updatedAt: item.updatedAt ?? undefined,
-            owner: item.owner ?? undefined,
-          }));
-        setTickers(tickerList);
-      },
-      error: (err: Error) => logger.error({ error: err }, 'Ticker subscription error'),
-    });
-
-    return () => {
-      subscription.unsubscribe();
-      portfolioSub.unsubscribe();
-      tickerSub.unsubscribe();
-    };
-  }, []);
+    if (!isSnapshotMode) {
+      initializeDefaultPortfolio();
+    }
+  }, [isSnapshotMode]);
 
   // Recalculate summaries whenever filtered lots or tickers change
   useEffect(() => {
@@ -234,153 +161,8 @@ interface LegacyLot {
     }
   };
 
-  const loadPortfolios = async () => {
-    try {
-      // Fetch all portfolios with pagination
-      let allData: Array<{ id: string; name: string; description?: string | null; createdAt?: string | null; updatedAt?: string | null; owner?: string | null }> = [];
-      let nextToken: string | null | undefined = undefined;
-
-      do {
-        const response = await client.models.Portfolio.list({
-          limit: 1000,
-          nextToken: nextToken || undefined,
-        });
-
-        if (response.errors) {
-          logger.error({ errors: response.errors }, 'Portfolio load errors');
-          break;
-        }
-
-        allData = [...allData, ...response.data];
-        nextToken = response.nextToken as string | null | undefined;
-      } while (nextToken);
-
-      const portfolioList: Portfolio[] = allData.map((item) => ({
-        id: item.id,
-        name: item.name,
-        description: item.description ?? '',
-        createdAt: item.createdAt ?? undefined,
-        updatedAt: item.updatedAt ?? undefined,
-        owner: item.owner ?? undefined,
-      }));
-      setPortfolios(portfolioList);
-    } catch (err) {
-      logger.error({ error: err }, 'Failed to load portfolios');
-    }
-  };
-
-  const loadTickers = async () => {
-    try {
-      // Fetch all tickers with pagination
-      let allData: Array<{ id: string; symbol: string; companyName?: string | null; baseYield?: number | null; expectedFiveYearGrowth?: number | null; createdAt?: string | null; updatedAt?: string | null; owner?: string | null }> = [];
-      let nextToken: string | null | undefined = undefined;
-
-      do {
-        const response = await client.models.Ticker.list({
-          limit: 1000,
-          nextToken: nextToken || undefined,
-        });
-
-        if (response.errors) {
-          logger.error({ errors: response.errors }, 'Ticker load errors');
-          break;
-        }
-
-        allData = [...allData, ...response.data];
-        nextToken = response.nextToken as string | null | undefined;
-      } while (nextToken);
-
-      const tickerList: Ticker[] = allData
-        .filter(item => item !== null)
-        .map((item) => ({
-          id: item.id,
-          symbol: item.symbol,
-          companyName: item.companyName ?? '',
-          baseYield: item.baseYield ?? 0,
-          expectedFiveYearGrowth: item.expectedFiveYearGrowth ?? 0,
-          createdAt: item.createdAt ?? undefined,
-          updatedAt: item.updatedAt ?? undefined,
-          owner: item.owner ?? undefined,
-        }));
-      setTickers(tickerList);
-    } catch (err) {
-      logger.error({ error: err }, 'Failed to load tickers');
-    }
-  };
-
-  const loadLots = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-
-      // Fetch all lots with pagination
-      let allData: Array<Record<string, unknown>> = [];
-      let nextToken: string | null | undefined = undefined;
-
-      do {
-        const response = await client.models.TickerLot.list({
-          limit: 1000,
-          nextToken: nextToken || undefined,
-        });
-
-        if (response.errors) {
-          logger.error({ errors: response.errors }, 'TickerLot load errors');
-          setError('Failed to load lots');
-          break;
-        }
-
-        allData = [...allData, ...response.data];
-        nextToken = response.nextToken as string | null | undefined;
-      } while (nextToken);
-
-      const tickerLots: TickerLot[] = allData
-        .filter((item) => item !== null)
-        .map((item) => {
-          const row = item as {
-            id?: string;
-            ticker: string;
-            shares: number;
-            costPerShare: number;
-            purchaseDate: string;
-            portfolios?: (string | null)[];
-            calculateAccumulatedProfitLoss?: boolean | null;
-            isDividend?: boolean | null;
-            isShort?: boolean | null;
-            baseYield?: number | null;
-            notes?: string | null;
-            totalCost?: number | null;
-            createdAt?: string | null;
-            updatedAt?: string | null;
-            owner?: string | null;
-          };
-          return {
-            id: row.id,
-            ticker: row.ticker,
-            shares: row.shares,
-            costPerShare: row.costPerShare,
-            purchaseDate: row.purchaseDate,
-            portfolios: (row.portfolios ?? []).filter((p): p is string => p !== null),
-            calculateAccumulatedProfitLoss: row.calculateAccumulatedProfitLoss ?? true,
-            isDividend: row.isDividend ?? false,
-            isShort: row.isShort ?? false,
-            baseYield: row.baseYield ?? 0,
-            notes: row.notes ?? '',
-            totalCost: row.totalCost ?? row.shares * row.costPerShare,
-            createdAt: row.createdAt ?? undefined,
-            updatedAt: row.updatedAt ?? undefined,
-            owner: row.owner ?? undefined,
-          };
-        });
-      setLots(tickerLots);
-    } catch (err) {
-      logger.error({ error: err }, 'Failed to load ticker lots');
-      setError('Failed to load lots');
-    } finally {
-      setLoading(false);
-    }
-  };
-
   const handleSaveLot = async (lotData: LotFormData, lotId?: string) => {
+    if (isSnapshotMode) return;
     try {
       const totalCost = lotData.shares * lotData.costPerShare;
 
@@ -412,8 +194,6 @@ interface LegacyLot {
           totalCost,
         });
       }
-
-      await loadLots();
     } catch (err) {
       logger.error({ error: err, lotData }, 'Failed to save ticker lot');
       setError('Failed to save lot');
@@ -422,9 +202,9 @@ interface LegacyLot {
   };
 
   const handleDeleteLot = async (id: string) => {
+    if (isSnapshotMode) return;
     try {
       await client.models.TickerLot.delete({ id });
-      await loadLots();
     } catch (err) {
       logger.error({ error: err, lotId: id }, 'Failed to delete lot');
       setError('Failed to delete lot');
@@ -433,11 +213,11 @@ interface LegacyLot {
   };
 
   const handleDeleteSelected = async (ids: string[]) => {
+    if (isSnapshotMode) return;
     try {
       for (const id of ids) {
         await client.models.TickerLot.delete({ id });
       }
-      await loadLots();
     } catch (err) {
       logger.error({ error: err, lotIds: ids, lotCount: ids.length }, 'Failed to bulk delete lots');
       setError('Failed to delete selected lots');
@@ -446,6 +226,7 @@ interface LegacyLot {
   };
 
   const handleUpdateTicker = async (ticker: Ticker) => {
+    if (isSnapshotMode) return;
     try {
       // Check if ticker already exists
       const { data: existing } = await client.models.Ticker.list({
@@ -469,8 +250,6 @@ interface LegacyLot {
           expectedFiveYearGrowth: ticker.expectedFiveYearGrowth ?? 0,
         });
       }
-
-      await loadTickers();
     } catch (err) {
       logger.error({ error: err, symbol: ticker.symbol }, 'Failed to update ticker');
       setError('Failed to update ticker');
@@ -496,7 +275,7 @@ interface LegacyLot {
   // Stabilize the array reference so it only changes when symbols actually change,
   // not every time lot quantities update (which would restart the polling cycle).
   const tickerSymbolsKey = useMemo(() => [...new Set(summaries.map(s => s.ticker))].join(','), [summaries]);
-  const tickerSymbols = useMemo(() => [...new Set(summaries.map(s => s.ticker))], [tickerSymbolsKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  const tickerSymbols = useMemo(() => [...new Set(summaries.map(s => s.ticker))], [tickerSymbolsKey]);
 
   // Fetch real-time price data for calculating today's change
   const { regularQuotes, regularPrices, data: afterHoursData, isAfterHours, refetch } = useAfterHoursData({
@@ -599,37 +378,38 @@ interface LegacyLot {
           <div className="bg-gradient-to-r from-purple-600 via-blue-600 to-cyan-600 py-2 px-4 text-white overflow-x-auto">
             <div className="flex gap-2 flex-nowrap min-w-max">
                 <button
-                  onClick={() => {
-                    loadLots();
-                    refetch();
-                  }}
+                  onClick={() => refetch()}
                   className="bg-white bg-opacity-20 text-blue-500 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
                 >
                   <RefreshCw size={16} strokeWidth={2.5} />
                   Refresh
                 </button>
-                <button
-                  onClick={() => setShowPortfolioManager(true)}
-                  className="bg-white bg-opacity-20 text-blue-500 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
-                >
-                  <Settings size={16} />
-                  Manage Portfolios
-                </button>
-                <button
-                  onClick={() => setShowImportModal(true)}
-                  className="bg-white bg-opacity-20 text-blue-500 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
-                >
-                  <Upload size={16} />
-                  Import CSV
-                </button>
-                {/* Vanguard tab temporarily hidden - code preserved for future use */}
-                {/* <button
-                  onClick={() => setShowVanguardTextModal(true)}
-                  className="bg-white bg-opacity-20 text-purple-600 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
-                >
-                  <TrendingUp size={16} />
-                  Vanguard
-                </button> */}
+                {!isSnapshotMode && (
+                  <>
+                    <button
+                      onClick={() => setShowPortfolioManager(true)}
+                      className="bg-white bg-opacity-20 text-blue-500 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
+                    >
+                      <Settings size={16} />
+                      Manage Portfolios
+                    </button>
+                    <button
+                      onClick={() => setShowImportModal(true)}
+                      className="bg-white bg-opacity-20 text-blue-500 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
+                    >
+                      <Upload size={16} />
+                      Import CSV
+                    </button>
+                    {/* Vanguard tab temporarily hidden - code preserved for future use */}
+                    {/* <button
+                      onClick={() => setShowVanguardTextModal(true)}
+                      className="bg-white bg-opacity-20 text-purple-600 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
+                    >
+                      <TrendingUp size={16} />
+                      Vanguard
+                    </button> */}
+                  </>
+                )}
                 <button
                   onClick={handleExportTickers}
                   className="bg-white bg-opacity-20 text-green-500 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
@@ -644,20 +424,22 @@ interface LegacyLot {
                   <TrendingUp size={16} />
                   Performance
                 </button>
-                <button
-                  onClick={() => setSelectedTicker('NEW')}
-                  className="bg-white text-blue-600 px-4 py-1.5 rounded-lg font-semibold hover:bg-blue-50 transition-all flex items-center gap-1.5 shadow-lg text-sm whitespace-nowrap flex-shrink-0"
-                >
-                  <Plus size={18} />
-                  Add First Lot
-                </button>
+                {!isSnapshotMode && (
+                  <button
+                    onClick={() => setSelectedTicker('NEW')}
+                    className="bg-white text-blue-600 px-4 py-1.5 rounded-lg font-semibold hover:bg-blue-50 transition-all flex items-center gap-1.5 shadow-lg text-sm whitespace-nowrap flex-shrink-0"
+                  >
+                    <Plus size={18} />
+                    Add First Lot
+                  </button>
+                )}
             </div>
           </div>
 
           {/* Error Message */}
-          {error && (
+          {displayError && (
             <div className="bg-red-50 border-l-4 border-red-500 p-4 m-6">
-              <p className="text-red-700 font-semibold">{error}</p>
+              <p className="text-red-700 font-semibold">{displayError}</p>
               <button
                 onClick={() => setError(null)}
                 className="text-red-600 underline text-sm mt-2"
@@ -821,12 +603,7 @@ interface LegacyLot {
           existingTickers={tickers}
           existingLots={lots}
           onClose={() => setShowImportModal(false)}
-          onImportComplete={async () => {
-            await loadLots();
-            await loadTickers();
-            await loadPortfolios();
-            setShowImportModal(false);
-          }}
+          onImportComplete={() => { setShowImportModal(false); }}
         />
       )}
 

@@ -13,6 +13,7 @@ import type HistoricalPriceFull_V3 from '../../Lib/HistoricalPriceFull_V3';
 import type { Portfolio, TickerLot } from '../../types';
 import BatchEmaLongConfigPanel from './BatchEmaLongConfigPanel';
 import logger from '../../utils/logger';
+import { useSnapshot } from '../../contexts/SnapshotContext';
 
 interface DividendRecord { date: string; dividend: number; }
 
@@ -49,6 +50,7 @@ interface Props {
 const client = generateClient<Schema>();
 
 export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
+  const { isSnapshotMode, snapshotLots, snapshotPortfolios } = useSnapshot();
   const [portfolios, setPortfolios] = useState<Portfolio[]>([]);
   const [lots, setLots] = useState<TickerLot[]>([]);
   const [selectedPortfolios, setSelectedPortfolios] = useState<string[]>(['General', 'Reserve', 'Rollover', 'Roth-JPM']);
@@ -58,6 +60,12 @@ export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
   const [isFixedMode, setIsFixedMode] = useState(false);
 
   useEffect(() => {
+    if (isSnapshotMode) {
+      setLots(snapshotLots);
+      setPortfolios(snapshotPortfolios);
+      return;
+    }
+
     const portfolioSub = client.models.Portfolio.observeQuery().subscribe({
       next: ({ items }) => {
         setPortfolios(items.map(item => ({
@@ -102,7 +110,7 @@ export default function BatchEmaLongOptimizerModal({ onClose }: Props) {
       portfolioSub.unsubscribe();
       lotSub.unsubscribe();
     };
-  }, []);
+  }, [isSnapshotMode, snapshotLots, snapshotPortfolios]);
 
   const handleTogglePortfolio = useCallback((name: string) => {
     setSelectedPortfolios(prev =>
