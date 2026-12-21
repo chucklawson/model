@@ -312,7 +312,7 @@ interface LegacyLot {
   const tickerSymbols = useMemo(() => [...new Set(summaries.map(s => s.ticker))], [tickerSymbolsKey]);
 
   // Fetch real-time price data for calculating today's change
-  const { regularQuotes, regularPrices, data: afterHoursData, isAfterHours, refetch } = useAfterHoursData({
+  const { regularQuotes, regularPrices, data: afterHoursData, isAfterHours, refetch, loading: priceLoading } = useAfterHoursData({
     tickers: tickerSymbols,
     enabled: true,
     pollingIntervalRegularHours: 600000 // 10 minutes
@@ -413,10 +413,11 @@ interface LegacyLot {
             <div className="flex gap-2 flex-nowrap min-w-max">
                 <button
                   onClick={() => refetch()}
-                  className="bg-white bg-opacity-20 text-blue-500 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0"
+                  disabled={priceLoading}
+                  className="bg-white bg-opacity-20 text-blue-500 px-3 py-1.5 rounded-lg hover:bg-opacity-30 transition-all flex items-center gap-1.5 font-medium text-sm whitespace-nowrap flex-shrink-0 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  <RefreshCw size={16} strokeWidth={2.5} />
-                  Refresh
+                  <RefreshCw size={16} strokeWidth={2.5} className={priceLoading ? 'animate-spin' : ''} />
+                  {priceLoading ? 'Refreshing...' : 'Refresh'}
                 </button>
                 {!isSnapshotMode && (
                   <button
