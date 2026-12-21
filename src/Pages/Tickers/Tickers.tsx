@@ -635,7 +635,7 @@ interface LegacyLot {
           existingTickers={tickers}
           existingLots={lots}
           onClose={() => setShowImportModal(false)}
-          onImportComplete={() => { setShowImportModal(false); }}
+          onImportComplete={async () => { setShowImportModal(false); }}
         />
       )}
 

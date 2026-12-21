@@ -134,7 +134,9 @@
       "Bash(Select-Object -ExpandProperty FullName)",
       "Bash(claude --version)",
       "Bash(claude auth *)",
-      "Bash(not exist *)"
+      "Bash(not exist *)",
+      "Bash(node_modules/.bin/tsc -b --noEmit)",
+      "Bash(echo \"exit:$?\")"
     ],
     "deny": [],
     "ask": []
