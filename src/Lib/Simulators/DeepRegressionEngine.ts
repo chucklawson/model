@@ -4,7 +4,7 @@ import { runEmaOptimizer } from './EmaOptimizer';
 import { computeEmaIndicators } from './EmaSimulatorIndicators';
 import { runEmaLongSimulation } from './EmaLongSimulatorEngine';
 import type { AdjBar } from './SimulatorTypes';
-import type { DeepRegressionParams, DeepRegressionDayResult, DeepRegressionResult } from './DeepRegressionTypes';
+import type { DeepRegressionParams, DeepRegressionDayResult, DeepRegressionResult, EmaRegenPeriod } from './DeepRegressionTypes';
 
 // Runs `tasks` in parallel, at most `limit` at a time, preserving result order.
 async function runWithConcurrency<T>(
@@ -51,6 +51,77 @@ function dayConcurrency(): number {
   return Math.min(Math.max(2, Math.floor(hc / 2)), 8);
 }
 
+function getIsoWeek(dateStr: string): number {
+  const d = new Date(dateStr);
+  // ISO week: Thursday-based week numbering
+  const thu = new Date(d);
+  thu.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 3);
+  const yearStart = new Date(thu.getFullYear(), 0, 1);
+  return Math.ceil(((thu.getTime() - yearStart.getTime()) / 86_400_000 + 1) / 7);
+}
+
+function getIsoYear(dateStr: string): number {
+  const d = new Date(dateStr);
+  const thu = new Date(d);
+  thu.setDate(d.getDate() - ((d.getDay() + 6) % 7) + 3);
+  return thu.getFullYear();
+}
+
+function getQuarter(dateStr: string): number {
+  return Math.floor(new Date(dateStr).getMonth() / 3) + 1;
+}
+
+// Returns the set of bar indices in targetBars where the optimizer should run.
+// Index 0 is always a regen day.
+function buildRegenSet(targetBars: HistoricalPriceFull_V3[], period: EmaRegenPeriod): Set<number> {
+  const regen = new Set<number>();
+  regen.add(0);
+
+  if (period === 'Daily') {
+    for (let i = 1; i < targetBars.length; i++) regen.add(i);
+    return regen;
+  }
+
+  let prevWeekKey = `${getIsoYear(targetBars[0].date)}-${getIsoWeek(targetBars[0].date)}`;
+  let prevMonth = new Date(targetBars[0].date).getMonth();
+  let prevQuarter = getQuarter(targetBars[0].date);
+  let weekChangeCount = 0; // counts how many week transitions have occurred
+
+  for (let i = 1; i < targetBars.length; i++) {
+    const date = targetBars[i].date;
+
+    if (period === 'Weekly') {
+      const weekKey = `${getIsoYear(date)}-${getIsoWeek(date)}`;
+      if (weekKey !== prevWeekKey) {
+        regen.add(i);
+        prevWeekKey = weekKey;
+      }
+    } else if (period === 'BiWeekly') {
+      const weekKey = `${getIsoYear(date)}-${getIsoWeek(date)}`;
+      if (weekKey !== prevWeekKey) {
+        weekChangeCount++;
+        // Regen on every other week transition (0-indexed: 0, 2, 4, … → transitions 1, 3, 5, …)
+        if (weekChangeCount % 2 === 1) regen.add(i);
+        prevWeekKey = weekKey;
+      }
+    } else if (period === 'Monthly') {
+      const month = new Date(date).getMonth();
+      if (month !== prevMonth) {
+        regen.add(i);
+        prevMonth = month;
+      }
+    } else if (period === 'Quarterly') {
+      const quarter = getQuarter(date);
+      if (quarter !== prevQuarter) {
+        regen.add(i);
+        prevQuarter = quarter;
+      }
+    }
+  }
+
+  return regen;
+}
+
 const NULL_FIELDS = {
   ema: null, emaSlope: null,
   runPnl: null, runPct: null, tradeCount: null,
@@ -80,31 +151,32 @@ export async function runDeepRegression(
     );
   }
 
-  let daysCompleted = 0;
+  // Determine which days run the full optimizer (calendar-based).
+  const regenSet = buildRegenSet(targetBars, params.emaRegenPeriod);
 
-  async function processDay(i: number): Promise<DeepRegressionDayResult> {
-    const dayBar = targetBars[i];
+  // Build shared window/warmup for a given day index.
+  function buildWindows(i: number) {
     const dayIdx = startIdx + i;
     const windowStart = dayIdx - N + 1;
-
-    if (windowStart < 0) {
-      onProgress(++daysCompleted, N);
-      return { date: dayBar.date, period: periodLow, ...NULL_FIELDS };
-    }
-
     const tradingWindow = allBars.slice(windowStart, dayIdx + 1);
-
-    if (tradingWindow.length < periodLow + 2) {
-      onProgress(++daysCompleted, N);
-      return { date: dayBar.date, period: periodLow, ...NULL_FIELDS };
-    }
-
-    // Extend backwards by 3× periodHigh for EMA warmup (reduces residual to < 0.1%).
     const warmupStart = Math.max(0, windowStart - periodHigh * 3);
     const warmupAndDisplay = allBars.slice(warmupStart, dayIdx + 1);
+    return { dayIdx, windowStart, tradingWindow, warmupAndDisplay };
+  }
 
-    // startDate = tradingWindow[0].date — optimizer scores trades only inside
-    // the N-bar rolling window, not the warmup prefix.
+  // Phase 1: run optimizer only on regen days (parallel) → bestPeriod per day index.
+  const regenIndices = Array.from(regenSet);
+  const regenPeriods = new Map<number, number>();
+
+  const regenTasks = regenIndices.map(i => async () => {
+    const dayBar = targetBars[i];
+    const { windowStart, tradingWindow, warmupAndDisplay } = buildWindows(i);
+
+    if (windowStart < 0 || tradingWindow.length < periodLow + 2) {
+      regenPeriods.set(i, periodLow);
+      return;
+    }
+
     const dayParams = {
       ticker: params.ticker,
       startDate: tradingWindow[0].date,
@@ -122,23 +194,43 @@ export async function runDeepRegression(
       initialPrice: 0,
     };
 
-    let bestPeriod = periodLow;
+    let best = periodLow;
     try {
       const results = await runEmaOptimizer(
-        warmupAndDisplay,
-        dividends,
-        dayParams,
-        periodLow,
-        periodHigh,
-        periodStep,
-        () => {},
+        warmupAndDisplay, dividends, dayParams,
+        periodLow, periodHigh, periodStep, () => {},
       );
-      if (results.length > 0) bestPeriod = results[0].params.emaPeriod;
+      if (results.length > 0) best = results[0].params.emaPeriod;
     } catch {
       // fall through with periodLow
     }
+    regenPeriods.set(i, best);
+  });
 
-    // EMA value and slope with warmup history (matches what optimizer used).
+  await runWithConcurrency(regenTasks, dayConcurrency());
+
+  // Forward-fill periods: each day gets the period from its most recent regen day.
+  const dayPeriods: number[] = new Array(N);
+  let lastPeriod = periodLow;
+  for (let i = 0; i < N; i++) {
+    if (regenSet.has(i)) lastPeriod = regenPeriods.get(i) ?? periodLow;
+    dayPeriods[i] = lastPeriod;
+  }
+
+  // Phase 2: compute EMA value/slope + mini-sim for every day using its assigned period.
+  let daysCompleted = 0;
+
+  async function computeDayResult(i: number): Promise<DeepRegressionDayResult> {
+    const dayBar = targetBars[i];
+    const { windowStart, tradingWindow, warmupAndDisplay } = buildWindows(i);
+    const bestPeriod = dayPeriods[i];
+
+    if (windowStart < 0 || tradingWindow.length < periodLow + 2) {
+      onProgress(++daysCompleted, N);
+      return { date: dayBar.date, period: bestPeriod, ...NULL_FIELDS };
+    }
+
+    // EMA value and slope.
     let emaValue: number | null = null;
     let emaSlope: number | null = null;
     try {
@@ -158,17 +250,32 @@ export async function runDeepRegression(
       // leave null
     }
 
-    // Mini-simulation for the best period — gives run P&L and % return.
+    // Mini-simulation for the assigned period.
     let runPnl: number | null = null;
     let runPct: number | null = null;
     let dayTradeCount: number | null = null;
     try {
-      const bestParams = { ...dayParams, emaPeriod: bestPeriod };
-      const bestIndicators = computeEmaIndicators(warmupAndDisplay, tradingWindow, bestParams);
+      const dayParams = {
+        ticker: params.ticker,
+        startDate: tradingWindow[0].date,
+        endDate: dayBar.date,
+        riskPerTrade: params.riskPerTrade,
+        slippage: params.slippage,
+        commission: params.commission,
+        emaPeriod: bestPeriod,
+        buySlope: params.buySlope,
+        sellSlope: params.sellSlope,
+        atrPeriod: params.atrPeriod,
+        stopAtrMult: params.stopAtrMult,
+        timeStopBars: params.timeStopBars,
+        initialShares: 0,
+        initialPrice: 0,
+      };
+      const bestIndicators = computeEmaIndicators(warmupAndDisplay, tradingWindow, dayParams);
       const windowAdjBars = tradingWindow.map(b => ({
         date: b.date, open: b.open, high: b.high, low: b.low, close: b.close, volume: b.volume,
       }));
-      const miniResult = runEmaLongSimulation(windowAdjBars, bestIndicators, dividends, bestParams);
+      const miniResult = runEmaLongSimulation(windowAdjBars, bestIndicators, dividends, dayParams);
       runPnl = miniResult.trades.reduce((s, t) => s + t.netPnl, 0);
       runPct = miniResult.startingEquity > 0 ? runPnl / miniResult.startingEquity * 100 : null;
       dayTradeCount = miniResult.trades.length;
@@ -186,16 +293,13 @@ export async function runDeepRegression(
     return { date: dayBar.date, period: bestPeriod, ema: emaValue, emaSlope, runPnl, runPct, tradeCount: dayTradeCount, longGainAmt, longGainPct };
   }
 
-  const tasks = Array.from({ length: N }, (_, i) => () => processDay(i));
+  const tasks = Array.from({ length: N }, (_, i) => () => computeDayResult(i));
   const dailyOptimal = await runWithConcurrency(tasks, dayConcurrency());
 
   // Find the EMA period that won the most rolling windows — this is what we
-  // actually trade with. Using it consistently avoids the whipsaw that comes
-  // from switching periods day-by-day.
+  // actually trade with.
   const { period: modalPeriod, count: modalPeriodCount } = findModalPeriod(dailyOptimal, periodLow);
 
-  // Build indicators using the modal period so the final simulation uses a
-  // single consistent EMA — same approach as the standalone optimizer.
   const finalSimParams = {
     ticker: params.ticker,
     startDate: params.startDate,

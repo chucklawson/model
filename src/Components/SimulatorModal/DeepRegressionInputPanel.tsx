@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
-import type { DeepRegressionParams } from '../../Lib/Simulators/DeepRegressionTypes';
+import type { DeepRegressionParams, EmaRegenPeriod } from '../../Lib/Simulators/DeepRegressionTypes';
 import { DEEP_REGRESSION_DEFAULT_PARAMS } from '../../Lib/Simulators/DeepRegressionTypes';
 
 function defaultDates() {
@@ -33,6 +33,7 @@ export default function DeepRegressionInputPanel({ onRun, loading, running }: Pr
   const [periodLow, setPeriodLow] = useState(DEEP_REGRESSION_DEFAULT_PARAMS.periodLow);
   const [periodHigh, setPeriodHigh] = useState(DEEP_REGRESSION_DEFAULT_PARAMS.periodHigh);
   const [periodStep, setPeriodStep] = useState(DEEP_REGRESSION_DEFAULT_PARAMS.periodStep);
+  const [emaRegenPeriod, setEmaRegenPeriod] = useState<EmaRegenPeriod>(DEEP_REGRESSION_DEFAULT_PARAMS.emaRegenPeriod);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [atrPeriod, setAtrPeriod] = useState(DEEP_REGRESSION_DEFAULT_PARAMS.atrPeriod);
   const [stopAtrMult, setStopAtrMult] = useState(DEEP_REGRESSION_DEFAULT_PARAMS.stopAtrMult);
@@ -57,6 +58,7 @@ export default function DeepRegressionInputPanel({ onRun, loading, running }: Pr
       periodLow,
       periodHigh,
       periodStep,
+      emaRegenPeriod,
     });
   };
 
@@ -126,7 +128,7 @@ export default function DeepRegressionInputPanel({ onRun, loading, running }: Pr
       </div>
 
       <div className="border-t border-slate-600 pt-2">
-        <div className="text-xs text-purple-300 font-semibold mb-1.5">Period Sweep (per-day optimization)</div>
+        <div className="text-xs text-purple-300 font-semibold mb-1.5">Period Sweep</div>
         <div className="grid grid-cols-3 gap-2">
           <div>
             <label className={labelCls}>Low</label>
@@ -144,8 +146,22 @@ export default function DeepRegressionInputPanel({ onRun, loading, running }: Pr
               onChange={e => setPeriodStep(Number(e.target.value))} />
           </div>
         </div>
+        <div className="mt-2">
+          <label className={labelCls}>EMA Regen Period</label>
+          <select
+            className={`${inputCls} bg-white`}
+            value={emaRegenPeriod}
+            onChange={e => setEmaRegenPeriod(e.target.value as EmaRegenPeriod)}
+          >
+            <option value="Daily">Daily</option>
+            <option value="Weekly">Weekly</option>
+            <option value="BiWeekly">Bi-Weekly</option>
+            <option value="Monthly">Monthly</option>
+            <option value="Quarterly">Quarterly</option>
+          </select>
+        </div>
         <div className="text-xs text-slate-500 mt-1">
-          {Math.floor((periodHigh - periodLow) / periodStep) + 1} periods tested per day
+          {Math.floor((periodHigh - periodLow) / periodStep) + 1} periods tested per regen
         </div>
       </div>
 

@@ -1,5 +1,7 @@
 import type { SimResult } from './SimulatorTypes';
 
+export type EmaRegenPeriod = 'Daily' | 'Weekly' | 'BiWeekly' | 'Monthly' | 'Quarterly';
+
 export interface DeepRegressionParams {
   ticker: string;
   startDate: string;
@@ -17,6 +19,7 @@ export interface DeepRegressionParams {
   periodLow: number;
   periodHigh: number;
   periodStep: number;
+  emaRegenPeriod: EmaRegenPeriod;
 }
 
 export const DEEP_REGRESSION_DEFAULT_PARAMS: Omit<DeepRegressionParams, 'ticker' | 'startDate' | 'endDate'> = {
@@ -33,6 +36,7 @@ export const DEEP_REGRESSION_DEFAULT_PARAMS: Omit<DeepRegressionParams, 'ticker'
   periodLow: 10,
   periodHigh: 100,
   periodStep: 2,
+  emaRegenPeriod: 'Weekly',
 };
 
 export interface DeepRegressionDayResult {
