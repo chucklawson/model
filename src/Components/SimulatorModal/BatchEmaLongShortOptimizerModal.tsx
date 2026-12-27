@@ -232,7 +232,17 @@ export default function BatchEmaLongShortOptimizerModal({ onClose }: Props) {
           }
         }
 
-        const paramsForTicker: EmaSimulatorParams = { ...baseParams, ticker };
+        const isHoldingsMode = fixedValuePerTicker === null;
+        const tInitialShares = isHoldingsMode ? (tickerSharesMap.get(ticker) ?? 0) : 0;
+        const tInitialPrice = isHoldingsMode && displayRange.length > 0 ? displayRange[0].open : 0;
+
+        const paramsForTicker: EmaSimulatorParams = {
+          ...baseParams,
+          ticker,
+          holdingsMode: isHoldingsMode,
+          initialShares: tInitialShares,
+          initialPrice: tInitialPrice,
+        };
 
         const optimizerResults = await runEmaLongShortOptimizer(
           adjusted,

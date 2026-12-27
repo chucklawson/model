@@ -70,6 +70,7 @@ export default function BatchEmaLongConfigPanel({
         timeStopBars,
         initialShares: 0,
         initialPrice: 0,
+        holdingsMode: false, // overridden per-ticker in the modal
       },
       periodLow,
       periodHigh,
@@ -179,15 +180,30 @@ export default function BatchEmaLongConfigPanel({
 
       <div className="border-t border-slate-600 pt-2 flex flex-col gap-2">
         <div className="text-xs text-slate-400">Position Basis</div>
-        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
-          <input
-            type="checkbox"
-            checked={useFixed}
-            onChange={e => setUseFixed(e.target.checked)}
-            className="accent-indigo-400 w-3.5 h-3.5"
-          />
-          Fixed $ per ticker
-        </label>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setUseFixed(false)}
+            className={`flex-1 py-1 rounded text-xs font-semibold transition-colors ${
+              !useFixed
+                ? 'bg-indigo-600 text-white'
+                : 'bg-slate-700 text-slate-400 hover:bg-slate-600'
+            }`}
+          >
+            Current Holdings
+          </button>
+          <button
+            type="button"
+            onClick={() => setUseFixed(true)}
+            className={`flex-1 py-1 rounded text-xs font-semibold transition-colors ${
+              useFixed
+                ? 'bg-indigo-600 text-white'
+                : 'bg-slate-700 text-slate-400 hover:bg-slate-600'
+            }`}
+          >
+            Fixed $ / Ticker
+          </button>
+        </div>
         {useFixed ? (
           <div>
             <label className={labelCls}>Value per ticker ($)</label>
@@ -207,7 +223,7 @@ export default function BatchEmaLongConfigPanel({
               onChange={e => setDropBoxed(e.target.checked)}
               className="accent-indigo-400 w-3.5 h-3.5"
             />
-            Exclude Boxed
+            Exclude Boxed Positions
           </label>
         )}
       </div>

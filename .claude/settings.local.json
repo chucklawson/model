@@ -136,7 +136,8 @@
       "Bash(claude auth *)",
       "Bash(not exist *)",
       "Bash(node_modules/.bin/tsc -b --noEmit)",
-      "Bash(echo \"exit:$?\")"
+      "Bash(echo \"exit:$?\")",
+      "Bash(git fetch *)"
     ],
     "deny": [],
     "ask": []

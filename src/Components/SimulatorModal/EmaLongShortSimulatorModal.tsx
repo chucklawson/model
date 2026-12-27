@@ -1,5 +1,7 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import { X } from 'lucide-react';
+import { generateClient } from 'aws-amplify/data';
+import type { Schema } from '../../../amplify/data/resource';
 import type { SimResult, LogEntry } from '../../Lib/Simulators/SimulatorTypes';
 import type { AdjBar } from '../../Lib/Simulators/SimulatorTypes';
 import type { EmaSimulatorParams } from '../../Lib/Simulators/EmaSimulatorTypes';
@@ -8,6 +10,8 @@ import { computeEmaIndicators } from '../../Lib/Simulators/EmaSimulatorIndicator
 import { runEmaLongShortOptimizer } from '../../Lib/Simulators/EmaLongShortOptimizer';
 import type { EmaLongShortOptimizerResult } from '../../Lib/Simulators/EmaLongShortOptimizer';
 import { useSimulatorData } from '../../hooks/useSimulatorData';
+import { useSnapshot } from '../../contexts/SnapshotContext';
+import type { TickerLot } from '../../types';
 import EmaLongSimulatorInputPanel from './EmaLongSimulatorInputPanel';
 import SimulatorControls from './SimulatorControls';
 import SimulatorPriceChart from './SimulatorPriceChart';
@@ -17,6 +21,9 @@ import SimulatorTradeTable from './SimulatorTradeTable';
 import SimulatorDecisionLog from './SimulatorDecisionLog';
 import SimulatorSummary from './SimulatorSummary';
 import SimulatorStateDisplay from './SimulatorStateDisplay';
+import logger from '../../utils/logger';
+
+const client = generateClient<Schema>();
 
 const EXIT_EVENTS = new Set(['STOP', 'STOP_GAP', 'TIME_STOP', 'END_OF_TEST']);
 
@@ -54,6 +61,8 @@ interface Props {
 
 export default function EmaLongShortSimulatorModal({ onClose }: Props) {
   const { adjustedData, dividends, loading, error, fetch } = useSimulatorData();
+  const { isSnapshotMode, snapshotLots } = useSnapshot();
+  const [lots, setLots] = useState<TickerLot[]>([]);
   const [result, setResult] = useState<SimResult | null>(null);
   const [currentParams, setCurrentParams] = useState<EmaSimulatorParams | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -71,6 +80,36 @@ export default function EmaLongShortSimulatorModal({ onClose }: Props) {
   const runStartRef = useRef<number | null>(null);
   const playStartRef = useRef<number | null>(null);
   const optimizeAfterFetchRef = useRef<{ periodLow: number; periodHigh: number; periodStep: number } | null>(null);
+
+  useEffect(() => {
+    if (isSnapshotMode) {
+      setLots(snapshotLots);
+      return;
+    }
+    const sub = client.models.TickerLot.observeQuery().subscribe({
+      next: ({ items }) => {
+        setLots(items
+          .filter(item => item !== null)
+          .map(item => ({
+            id: item.id,
+            ticker: item.ticker,
+            shares: item.shares,
+            costPerShare: item.costPerShare,
+            purchaseDate: item.purchaseDate,
+            portfolios: (item.portfolios ?? []).filter((p: string | null): p is string => p !== null),
+            calculateAccumulatedProfitLoss: item.calculateAccumulatedProfitLoss ?? true,
+            isDividend: item.isDividend ?? false,
+            isShort: item.isShort ?? false,
+            baseYield: item.baseYield ?? 0,
+            notes: item.notes ?? '',
+            totalCost: item.totalCost ?? item.shares * item.costPerShare,
+          }))
+        );
+      },
+      error: (err: Error) => logger.error({ error: err }, 'EmaLongShortSimulatorModal: TickerLot subscription error'),
+    });
+    return () => sub.unsubscribe();
+  }, [isSnapshotMode, snapshotLots]);
 
   useEffect(() => {
     if (!adjustedData || !currentParams) return;
@@ -120,13 +159,22 @@ export default function EmaLongShortSimulatorModal({ onClose }: Props) {
         return;
       }
 
-      const simResult = runEmaLongShortSimulation(adjBars, indicators, dividends, currentParams);
+      let resolvedParams = currentParams;
+      if (currentParams.holdingsMode && displayRange.length > 0) {
+        const firstOpen = displayRange[0].open;
+        const resolvedShares = currentParams.initialShares === 0
+          ? Math.floor(5000 / firstOpen)
+          : currentParams.initialShares;
+        resolvedParams = { ...currentParams, initialShares: resolvedShares, initialPrice: firstOpen };
+      }
+
+      const simResult = runEmaLongShortSimulation(adjBars, indicators, dividends, resolvedParams);
       const totalMs = runStartRef.current !== null
         ? Math.round(performance.now() - runStartRef.current)
         : null;
       setSimDurationMs(totalMs);
       setResult(simResult);
-      setCurrentIndex(0);
+      setCurrentIndex(simResult.bars.length - 1);
       setIsPlaying(false);
     } catch (err) {
       setRunError(err instanceof Error ? err.message : 'Simulation error');
@@ -213,6 +261,7 @@ export default function EmaLongShortSimulatorModal({ onClose }: Props) {
           {/* Left: Input panel */}
           <div className="overflow-y-auto flex-shrink-0 p-3">
             <EmaLongSimulatorInputPanel
+              lots={lots}
               onRun={handleRun}
               onOptimizePeriod={handleOptimizePeriod}
               loading={loading}

@@ -10,6 +10,11 @@ import type { EmaSimulatorParams } from './EmaSimulatorTypes';
 
 const STARTING_EQUITY = 10_000;
 
+function computeShares(holdingsMode: boolean, equity: number, price: number, riskPerTrade: number, stopDist: number): number {
+  if (holdingsMode) return Math.max(1, Math.floor(equity / price));
+  return stopDist > 0 ? Math.floor(riskPerTrade / stopDist) : 0;
+}
+
 type EmaLSPhase =
   | { phase: 'idle' }
   | { phase: 'pendingEntry_long'; atr: number }
@@ -119,8 +124,33 @@ export function runEmaLongShortSimulation(
   const trades: TradeRecord[] = [];
   const equityCurve: { date: string; equity: number }[] = [];
 
+  const startingEquity =
+    params.holdingsMode && params.initialShares > 0
+      ? params.initialShares * params.initialPrice
+      : params.holdingsMode
+        ? 5000
+        : STARTING_EQUITY;
+  let equity = startingEquity;
+
   let state: EmaLSPhase = { phase: 'idle' };
-  let equity = STARTING_EQUITY;
+  if (params.holdingsMode && params.initialShares > 0 && bars.length > 0) {
+    const firstInd = indicators.get(bars[0].date);
+    const firstAtr = firstInd?.atr ?? 0;
+    const stopDist = params.stopAtrMult * firstAtr;
+    const stopPrice = stopDist > 0 ? params.initialPrice - stopDist : 0;
+    state = {
+      phase: 'openLong',
+      entryDate: bars[0].date,
+      entryIndex: 0,
+      entryPrice: params.initialPrice,
+      stopPrice,
+      shares: params.initialShares,
+      barsHeld: 0,
+      pendingExit: null,
+      flipAtr: null,
+    };
+  }
+
   let tradeId = 0;
   let pendingDividend = 0;
 
@@ -139,7 +169,7 @@ export function runEmaLongShortSimulation(
         const entryPrice = bar.open + params.slippage;
         const stopDist: number = params.stopAtrMult * atr;
         const stopPrice: number = entryPrice - stopDist;
-        const shares = Math.floor(params.riskPerTrade / stopDist);
+        const shares = computeShares(params.holdingsMode, equity, entryPrice, params.riskPerTrade, stopDist);
 
         if (shares === 0) {
           addLog(logEntries, i, bar.date, 'SKIP_SHARES',
@@ -174,7 +204,7 @@ export function runEmaLongShortSimulation(
         const entryPrice = bar.open - params.slippage;
         const stopDist: number = params.stopAtrMult * atr;
         const stopPrice: number = entryPrice + stopDist;
-        const shares = Math.floor(params.riskPerTrade / stopDist);
+        const shares = computeShares(params.holdingsMode, equity, entryPrice, params.riskPerTrade, stopDist);
 
         if (shares === 0) {
           addLog(logEntries, i, bar.date, 'SKIP_SHARES',
@@ -251,7 +281,7 @@ export function runEmaLongShortSimulation(
         const shortEntry = bar.open - params.slippage;
         const stopDist: number = params.stopAtrMult * atr;
         const stopPrice: number = shortEntry + stopDist;
-        const shares: number = atr > 0 ? Math.floor(params.riskPerTrade / stopDist) : 0;
+        const shares: number = atr > 0 ? computeShares(params.holdingsMode, equity, shortEntry, params.riskPerTrade, stopDist) : 0;
 
         if (shares === 0) {
           addLog(logEntries, i, bar.date, 'SKIP_SHARES', 'Flip short: ATR too large; shares=0, going idle');
@@ -377,7 +407,7 @@ export function runEmaLongShortSimulation(
         const longEntry = bar.open + params.slippage;
         const stopDist: number = params.stopAtrMult * atr;
         const stopPrice: number = longEntry - stopDist;
-        const shares: number = atr > 0 ? Math.floor(params.riskPerTrade / stopDist) : 0;
+        const shares: number = atr > 0 ? computeShares(params.holdingsMode, equity, longEntry, params.riskPerTrade, stopDist) : 0;
 
         if (shares === 0) {
           addLog(logEntries, i, bar.date, 'SKIP_SHARES', 'Flip long: ATR too large; shares=0, going idle');
@@ -478,7 +508,7 @@ export function runEmaLongShortSimulation(
     trades,
     equityCurve,
     finalEquity: equity,
-    startingEquity: STARTING_EQUITY,
+    startingEquity,
     recommendation: null,
   };
 }

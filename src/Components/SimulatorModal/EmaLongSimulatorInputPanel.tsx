@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import type { EmaSimulatorParams } from '../../Lib/Simulators/EmaSimulatorTypes';
 import { EMA_DEFAULT_PARAMS } from '../../Lib/Simulators/EmaSimulatorTypes';
+import type { TickerLot } from '../../types';
 
 function defaultDates() {
   const end = new Date();
@@ -16,6 +17,7 @@ function defaultDates() {
 const DATES = defaultDates();
 
 interface Props {
+  lots: TickerLot[];
   onRun: (params: EmaSimulatorParams) => void;
   onOptimizePeriod: (params: EmaSimulatorParams, periodLow: number, periodHigh: number, periodStep: number) => void;
   loading: boolean;
@@ -23,7 +25,7 @@ interface Props {
   optimizerPeriod?: number | null;
 }
 
-export default function EmaLongSimulatorInputPanel({ onRun, onOptimizePeriod, loading, optimizing, optimizerPeriod }: Props) {
+export default function EmaLongSimulatorInputPanel({ lots, onRun, onOptimizePeriod, loading, optimizing, optimizerPeriod }: Props) {
   const [ticker, setTicker] = useState('');
   const [startDate, setStartDate] = useState(DATES.start);
   const [endDate, setEndDate] = useState(DATES.end);
@@ -33,26 +35,41 @@ export default function EmaLongSimulatorInputPanel({ onRun, onOptimizePeriod, lo
   const [emaPeriod, setEmaPeriod] = useState(EMA_DEFAULT_PARAMS.emaPeriod);
   const [buySlope, setBuySlope] = useState(EMA_DEFAULT_PARAMS.buySlope);
   const [sellSlope, setSellSlope] = useState(EMA_DEFAULT_PARAMS.sellSlope);
-  const [initialShares, setInitialShares] = useState(0);
-  const [initialPrice, setInitialPrice] = useState(0);
   const [showAdvanced, setShowAdvanced] = useState(false);
+
+  // Position basis
+  const [holdingsMode, setHoldingsMode] = useState(true);
+  const [fixedValue, setFixedValue] = useState('5000');
+  const [resolvedShares, setResolvedShares] = useState<number | null>(null);
 
   const [periodLow, setPeriodLow] = useState(10);
   const [periodHigh, setPeriodHigh] = useState(225);
   const [periodStep, setPeriodStep] = useState(1);
-
-  useEffect(() => {
-    if (optimizerPeriod != null) setEmaPeriod(optimizerPeriod);
-  }, [optimizerPeriod]);
 
   // Advanced params
   const [atrPeriod, setAtrPeriod] = useState(EMA_DEFAULT_PARAMS.atrPeriod);
   const [stopAtrMult, setStopAtrMult] = useState(EMA_DEFAULT_PARAMS.stopAtrMult);
   const [timeStopBars, setTimeStopBars] = useState(EMA_DEFAULT_PARAMS.timeStopBars);
 
-  const handleRun = () => {
-    if (!ticker.trim() || !startDate || !endDate) return;
-    onRun({
+  useEffect(() => {
+    if (optimizerPeriod != null) setEmaPeriod(optimizerPeriod);
+  }, [optimizerPeriod]);
+
+  useEffect(() => {
+    if (!holdingsMode || !ticker.trim()) { setResolvedShares(null); return; }
+    const t = ticker.trim().toUpperCase();
+    const longShares = lots
+      .filter(l => l.ticker.toUpperCase() === t && !l.isShort)
+      .reduce((s, l) => s + l.shares, 0);
+    const shortShares = lots
+      .filter(l => l.ticker.toUpperCase() === t && l.isShort)
+      .reduce((s, l) => s + l.shares, 0);
+    const net = longShares - shortShares;
+    setResolvedShares(net > 0 ? net : 0);
+  }, [ticker, holdingsMode, lots]);
+
+  function buildParams(): EmaSimulatorParams {
+    return {
       ticker: ticker.trim().toUpperCase(),
       startDate,
       endDate,
@@ -65,30 +82,20 @@ export default function EmaLongSimulatorInputPanel({ onRun, onOptimizePeriod, lo
       atrPeriod,
       stopAtrMult,
       timeStopBars,
-      initialShares,
-      initialPrice,
-    });
+      holdingsMode,
+      initialShares: holdingsMode ? (resolvedShares ?? 0) : 0,
+      initialPrice: 0, // resolved by modal after price fetch
+    };
+  }
+
+  const handleRun = () => {
+    if (!ticker.trim() || !startDate || !endDate) return;
+    onRun(buildParams());
   };
 
   const handleOptimizePeriod = () => {
     if (!ticker.trim() || !startDate || !endDate) return;
-    const params: EmaSimulatorParams = {
-      ticker: ticker.trim().toUpperCase(),
-      startDate,
-      endDate,
-      riskPerTrade,
-      slippage,
-      commission,
-      emaPeriod,
-      buySlope,
-      sellSlope,
-      atrPeriod,
-      stopAtrMult,
-      timeStopBars,
-      initialShares,
-      initialPrice,
-    };
-    onOptimizePeriod(params, periodLow, periodHigh, periodStep);
+    onOptimizePeriod(buildParams(), periodLow, periodHigh, periodStep);
   };
 
   const inputCls = 'w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400';
@@ -160,22 +167,58 @@ export default function EmaLongSimulatorInputPanel({ onRun, onOptimizePeriod, lo
         <div className="text-xs text-slate-500 mt-1">Slope = % change/day (price-normalized)</div>
       </div>
 
-      <div>
-        <div className="text-xs text-slate-400 mb-1">Starting Position (optional)</div>
-        <div className="grid grid-cols-2 gap-2">
-          <div>
-            <label className={labelCls}>Shares</label>
-            <input type="number" className={inputCls} value={initialShares || ''}
-              placeholder="0" min={0}
-              onChange={e => setInitialShares(Number(e.target.value))} />
-          </div>
-          <div>
-            <label className={labelCls}>@ Price ($)</label>
-            <input type="number" className={inputCls} value={initialPrice || ''}
-              placeholder="0.00" min={0} step="0.01"
-              onChange={e => setInitialPrice(Number(e.target.value))} />
-          </div>
+      {/* Position Basis */}
+      <div className="border-t border-slate-600 pt-2 flex flex-col gap-2">
+        <div className="text-xs text-slate-400">Position Basis</div>
+        <div className="flex gap-2">
+          <button
+            type="button"
+            onClick={() => setHoldingsMode(true)}
+            className={`flex-1 py-1 rounded text-xs font-semibold transition-colors ${
+              holdingsMode
+                ? 'bg-indigo-600 text-white'
+                : 'bg-slate-700 text-slate-400 hover:bg-slate-600'
+            }`}
+          >
+            Current Holdings
+          </button>
+          <button
+            type="button"
+            onClick={() => setHoldingsMode(false)}
+            className={`flex-1 py-1 rounded text-xs font-semibold transition-colors ${
+              !holdingsMode
+                ? 'bg-indigo-600 text-white'
+                : 'bg-slate-700 text-slate-400 hover:bg-slate-600'
+            }`}
+          >
+            Fixed Value
+          </button>
         </div>
+
+        {holdingsMode ? (
+          <div className="text-xs rounded bg-slate-700 px-2 py-1.5">
+            {!ticker.trim() ? (
+              <span className="text-slate-400">Enter a ticker to look up holdings</span>
+            ) : resolvedShares !== null && resolvedShares > 0 ? (
+              <span className="text-emerald-300">
+                {resolvedShares.toLocaleString()} shares of {ticker.trim().toUpperCase()}
+              </span>
+            ) : (
+              <span className="text-amber-300">Not in portfolio — $5,000 default</span>
+            )}
+          </div>
+        ) : (
+          <div>
+            <label className={labelCls}>Fixed value ($)</label>
+            <input
+              type="number"
+              min="1"
+              className={inputCls}
+              value={fixedValue}
+              onChange={e => setFixedValue(e.target.value)}
+            />
+          </div>
+        )}
       </div>
 
       <button
@@ -214,7 +257,7 @@ export default function EmaLongSimulatorInputPanel({ onRun, onOptimizePeriod, lo
         className="mt-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-600
                    disabled:cursor-not-allowed text-white font-bold rounded-lg transition-colors text-sm"
       >
-        {loading ? 'Loading data…' : 'Run Simulation'}
+        {loading ? 'Loading data…' : 'Display Simulation'}
       </button>
 
       <div className="border-t border-slate-600 pt-2">

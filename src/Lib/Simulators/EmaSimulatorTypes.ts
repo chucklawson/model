@@ -13,6 +13,7 @@ export interface EmaSimulatorParams {
   timeStopBars: number;
   initialShares: number;
   initialPrice: number;
+  holdingsMode: boolean;
 }
 
 export const EMA_DEFAULT_PARAMS: Omit<EmaSimulatorParams, 'ticker' | 'startDate' | 'endDate'> = {
@@ -27,4 +28,5 @@ export const EMA_DEFAULT_PARAMS: Omit<EmaSimulatorParams, 'ticker' | 'startDate'
   timeStopBars: 90,
   initialShares: 0,
   initialPrice: 0,
+  holdingsMode: false,
 };
