@@ -6,7 +6,7 @@ import { EMA_DEFAULT_PARAMS } from '../../Lib/Simulators/EmaSimulatorTypes';
 function defaultDates() {
   const end = new Date();
   const start = new Date();
-  start.setFullYear(end.getFullYear() - 2);
+  start.setFullYear(end.getFullYear() - 1);
   return {
     start: start.toISOString().slice(0, 10),
     end: end.toISOString().slice(0, 10),
