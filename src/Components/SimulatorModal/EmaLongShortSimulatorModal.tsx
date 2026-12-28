@@ -166,7 +166,18 @@ export default function EmaLongShortSimulatorModal({ onClose }: Props) {
       if (optimizeAfterFetchRef.current !== null) {
         const { periodLow, periodHigh, periodStep } = optimizeAfterFetchRef.current;
         optimizeAfterFetchRef.current = null;
-        runEmaLongShortOptimizer(adjustedData, dividends, currentParams, periodLow, periodHigh, periodStep,
+
+        // Resolve initialPrice before the optimizer runs — same as batch modal
+        let paramsForOptimizer = currentParams;
+        if (currentParams.holdingsMode && displayRange.length > 0) {
+          const firstOpen = displayRange[0].open;
+          const resolvedShares = currentParams.initialShares === 0
+            ? Math.floor(5000 / firstOpen)
+            : currentParams.initialShares;
+          paramsForOptimizer = { ...currentParams, initialShares: resolvedShares, initialPrice: firstOpen };
+        }
+
+        runEmaLongShortOptimizer(adjustedData, dividends, paramsForOptimizer, periodLow, periodHigh, periodStep,
           (done, total) => setOptimizerProgress({ done, total })
         ).then(results => {
           setOptimizerResults(results);
