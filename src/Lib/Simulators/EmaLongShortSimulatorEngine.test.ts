@@ -40,6 +40,7 @@ const BASE_PARAMS: EmaSimulatorParams = {
   timeStopBars: 10,
   initialShares: 0,
   initialPrice: 0,
+  holdingsMode: false,
 };
 
 // ── Tests ─────────────────────────────────────────────────────────────────

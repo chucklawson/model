@@ -16,17 +16,19 @@ function defaultDates() {
 const DATES = defaultDates();
 
 interface Props {
-  resolvedSharesDisplay: number | null;
+  resolvedSharesDisplay?: number | null;
+  onRun?: (params: EmaSimulatorParams) => void;
   onOptimizePeriod: (params: EmaSimulatorParams, periodLow: number, periodHigh: number, periodStep: number) => void;
-  onTickerChange: (ticker: string) => void;
-  onHoldingsModeChange: (holdingsMode: boolean) => void;
+  onTickerChange?: (ticker: string) => void;
+  onHoldingsModeChange?: (holdingsMode: boolean) => void;
   loading: boolean;
   optimizing?: boolean;
   optimizerPeriod?: number | null;
 }
 
 export default function EmaLongSimulatorInputPanel({
-  resolvedSharesDisplay,
+  resolvedSharesDisplay = null,
+  onRun,
   onOptimizePeriod,
   onTickerChange,
   onHoldingsModeChange,
@@ -65,12 +67,17 @@ export default function EmaLongSimulatorInputPanel({
   const handleTickerChange = (val: string) => {
     const upper = val.toUpperCase();
     setTicker(upper);
-    onTickerChange(upper);
+    onTickerChange?.(upper);
   };
 
   const handleHoldingsModeChange = (mode: boolean) => {
     setHoldingsMode(mode);
-    onHoldingsModeChange(mode);
+    onHoldingsModeChange?.(mode);
+  };
+
+  const handleRun = () => {
+    if (!onRun || !ticker.trim() || !startDate || !endDate) return;
+    onRun(buildParams());
   };
 
   function buildParams(): EmaSimulatorParams {
@@ -250,6 +257,17 @@ export default function EmaLongSimulatorInputPanel({
             </div>
           </div>
         </div>
+      )}
+
+      {onRun && (
+        <button
+          onClick={handleRun}
+          disabled={loading || optimizing || !ticker.trim()}
+          className="mt-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-600
+                     disabled:cursor-not-allowed text-white font-bold rounded-lg transition-colors text-sm"
+        >
+          {loading ? 'Loading data…' : 'Run Simulation'}
+        </button>
       )}
 
       <div className="border-t border-slate-600 pt-2">

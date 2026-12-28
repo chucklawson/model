@@ -192,6 +192,7 @@ export async function runDeepRegression(
       timeStopBars: params.timeStopBars,
       initialShares: 0,
       initialPrice: 0,
+      holdingsMode: false,
     };
 
     let best = periodLow;
@@ -270,6 +271,7 @@ export async function runDeepRegression(
         timeStopBars: params.timeStopBars,
         initialShares: 0,
         initialPrice: 0,
+        holdingsMode: false,
       };
       const bestIndicators = computeEmaIndicators(warmupAndDisplay, tradingWindow, dayParams);
       const windowAdjBars = tradingWindow.map(b => ({
@@ -315,6 +317,7 @@ export async function runDeepRegression(
     timeStopBars: params.timeStopBars,
     initialShares: params.initialShares,
     initialPrice: params.initialPrice,
+    holdingsMode: false,
   };
   const indicators = computeEmaIndicators(allBars, targetBars, finalSimParams);
 
