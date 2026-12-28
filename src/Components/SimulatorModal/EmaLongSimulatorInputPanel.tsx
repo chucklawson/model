@@ -55,6 +55,8 @@ export default function EmaLongSimulatorInputPanel({
   const [periodHigh, setPeriodHigh] = useState(225);
   const [periodStep, setPeriodStep] = useState(1);
 
+  const [shortPct, setShortPct] = useState(EMA_DEFAULT_PARAMS.shortPct);
+
   // Advanced params
   const [atrPeriod, setAtrPeriod] = useState(EMA_DEFAULT_PARAMS.atrPeriod);
   const [stopAtrMult, setStopAtrMult] = useState(EMA_DEFAULT_PARAMS.stopAtrMult);
@@ -95,6 +97,7 @@ export default function EmaLongSimulatorInputPanel({
       stopAtrMult,
       timeStopBars,
       holdingsMode,
+      shortPct,
       // initialShares / initialPrice are resolved by the modal at run time (same as batch modal)
       initialShares: 0,
       initialPrice: 0,
@@ -173,6 +176,20 @@ export default function EmaLongSimulatorInputPanel({
           </div>
         </div>
         <div className="text-xs text-slate-500 mt-1">Slope = % change/day (price-normalized)</div>
+      </div>
+
+      <div>
+        <label className={labelCls}>Short %</label>
+        <input
+          type="number"
+          className={inputCls}
+          value={shortPct}
+          min={0}
+          max={100}
+          step={5}
+          onChange={e => setShortPct(Number(e.target.value))}
+        />
+        <div className="text-xs text-slate-500 mt-1">0 = long-only · 100 = fully short · partial = sell this % of longs</div>
       </div>
 
       {/* Position Basis */}

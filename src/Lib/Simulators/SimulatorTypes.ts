@@ -139,7 +139,9 @@ export type LogEvent =
   | 'EMA_SHORT'
   | 'EMA_COVER'
   | 'EMA_FLIP_SHORT'
-  | 'EMA_FLIP_LONG';
+  | 'EMA_FLIP_LONG'
+  | 'EMA_PARTIAL_SHORT'
+  | 'EMA_COVER_PARTIAL';
 
 export interface LogEntry {
   barIndex: number;

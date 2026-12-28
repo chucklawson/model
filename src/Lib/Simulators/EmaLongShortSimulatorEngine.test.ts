@@ -41,6 +41,7 @@ const BASE_PARAMS: EmaSimulatorParams = {
   initialShares: 0,
   initialPrice: 0,
   holdingsMode: false,
+  shortPct: 100,
 };
 
 // ── Tests ─────────────────────────────────────────────────────────────────

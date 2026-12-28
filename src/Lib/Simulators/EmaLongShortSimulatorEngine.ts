@@ -40,6 +40,26 @@ type EmaLSPhase =
       barsHeld: number;
       pendingExit: 'flip_to_long' | 'time_stop' | null;
       flipAtr: number | null;
+    }
+  | {
+      phase: 'openPartialBox';
+      longEntryDate: string;
+      longEntryIndex: number;
+      longEntryPrice: number;
+      longStopPrice: number;
+      longShares: number;
+      longBarsHeld: number;
+      longPendingDividend: number;
+      shortEntryDate: string;
+      shortEntryIndex: number;
+      shortEntryPrice: number;
+      shortStopPrice: number;
+      shortShares: number;
+      shortBarsHeld: number;
+      shortPendingDividend: number;
+      shortSaleProceeds: number;
+      pendingExit: 'cover_short' | 'time_stop_short' | null;
+      flipAtr: number | null;
     };
 
 function addLog(
@@ -270,40 +290,132 @@ export function runEmaLongShortSimulation(
 
       // Priority 2: pending flip or time stop
       if (pos.pendingExit === 'flip_to_short') {
-        const closePrice = bar.open - params.slippage;
-        const trade = closeLong(pos, bar, i, closePrice, 'target', pendingDividend, params, tradeId++);
-        equity += trade.netPnl;
-        trades.push(trade);
-        addLog(logEntries, i, bar.date, 'EMA_FLIP_SHORT',
-          `Flip: closed long @ ${closePrice.toFixed(2)}, opening short`);
+        if (params.shortPct === 0) {
+          // Long-only mode: discard the flip signal
+          pos.pendingExit = null;
+          pos.flipAtr = null;
+          // fall through to detection section below
+        } else if (params.shortPct === 100) {
+          // Full flip: existing behavior
+          const closePrice = bar.open - params.slippage;
+          const trade = closeLong(pos, bar, i, closePrice, 'target', pendingDividend, params, tradeId++);
+          equity += trade.netPnl;
+          trades.push(trade);
+          addLog(logEntries, i, bar.date, 'EMA_FLIP_SHORT',
+            `Flip: closed long @ ${closePrice.toFixed(2)}, opening short`);
 
-        const atr: number = pos.flipAtr ?? 0;
-        const shortEntry = bar.open - params.slippage;
-        const stopDist: number = params.stopAtrMult * atr;
-        const stopPrice: number = shortEntry + stopDist;
-        const shares: number = atr > 0 ? computeShares(params.holdingsMode, equity, shortEntry, params.riskPerTrade, stopDist) : 0;
+          const atr: number = pos.flipAtr ?? 0;
+          const shortEntry = bar.open - params.slippage;
+          const stopDist: number = params.stopAtrMult * atr;
+          const stopPrice: number = shortEntry + stopDist;
+          const shares: number = atr > 0 ? computeShares(params.holdingsMode, equity, shortEntry, params.riskPerTrade, stopDist) : 0;
 
-        if (shares === 0) {
-          addLog(logEntries, i, bar.date, 'SKIP_SHARES', 'Flip short: ATR too large; shares=0, going idle');
-          state = { phase: 'idle' };
+          if (shares === 0) {
+            addLog(logEntries, i, bar.date, 'SKIP_SHARES', 'Flip short: ATR too large; shares=0, going idle');
+            state = { phase: 'idle' };
+          } else {
+            addLog(logEntries, i, bar.date, 'ENTRY',
+              `Short ${shares} @ ${shortEntry.toFixed(2)}, stop ${stopPrice.toFixed(2)}`);
+            state = {
+              phase: 'openShort',
+              entryDate: bar.date,
+              entryIndex: i,
+              entryPrice: shortEntry,
+              stopPrice,
+              shares,
+              barsHeld: 1,
+              pendingExit: null,
+              flipAtr: null,
+            };
+          }
+          pendingDividend = 0;
+          equityCurve.push({ date: bar.date, equity });
+          continue;
         } else {
-          addLog(logEntries, i, bar.date, 'ENTRY',
-            `Short ${shares} @ ${shortEntry.toFixed(2)}, stop ${stopPrice.toFixed(2)}`);
-          state = {
-            phase: 'openShort',
-            entryDate: bar.date,
-            entryIndex: i,
-            entryPrice: shortEntry,
-            stopPrice,
-            shares,
-            barsHeld: 1,
+          // Partial box: sell shortPct% of longs, go short with proceeds
+          const sharesToSell = Math.floor(pos.shares * params.shortPct / 100);
+
+          if (sharesToSell === 0) {
+            pos.pendingExit = null;
+            pos.flipAtr = null;
+            equityCurve.push({ date: bar.date, equity });
+            pos.barsHeld += 1;
+            continue;
+          }
+
+          const closePrice = bar.open - params.slippage;
+          const fakeLongPos: Extract<EmaLSPhase, { phase: 'openLong' }> = {
+            phase: 'openLong',
+            entryDate: pos.entryDate,
+            entryIndex: pos.entryIndex,
+            entryPrice: pos.entryPrice,
+            stopPrice: pos.stopPrice,
+            shares: sharesToSell,
+            barsHeld: pos.barsHeld,
             pendingExit: null,
             flipAtr: null,
           };
+          const soldDivFraction = sharesToSell / pos.shares;
+          const partialDividend = pendingDividend * soldDivFraction;
+          const longTrade = closeLong(fakeLongPos, bar, i, closePrice, 'target', partialDividend, params, tradeId++);
+          equity += longTrade.netPnl;
+          trades.push(longTrade);
+
+          const remainingShares = pos.shares - sharesToSell;
+          pendingDividend = pendingDividend * (1 - soldDivFraction);
+
+          const shortEntry = bar.open - params.slippage;
+          const shortSaleProceeds = sharesToSell * closePrice;
+          const shortShares = Math.floor(shortSaleProceeds / shortEntry);
+
+          if (shortShares === 0) {
+            addLog(logEntries, i, bar.date, 'SKIP_SHARES',
+              `Partial short: proceeds insufficient; staying long with ${remainingShares} shares`);
+            state = {
+              phase: 'openLong',
+              entryDate: pos.entryDate,
+              entryIndex: pos.entryIndex,
+              entryPrice: pos.entryPrice,
+              stopPrice: pos.stopPrice,
+              shares: remainingShares,
+              barsHeld: pos.barsHeld,
+              pendingExit: null,
+              flipAtr: null,
+            };
+            equityCurve.push({ date: bar.date, equity });
+            continue;
+          }
+
+          const atr = pos.flipAtr ?? 0;
+          const shortStop = shortEntry + params.stopAtrMult * atr;
+          addLog(logEntries, i, bar.date, 'EMA_PARTIAL_SHORT',
+            `Partial flip: sold ${sharesToSell}→short ${shortShares} @ ${shortEntry.toFixed(2)}, ` +
+            `kept ${remainingShares} long; short stop ${shortStop.toFixed(2)}`);
+
+          state = {
+            phase: 'openPartialBox',
+            longEntryDate: pos.entryDate,
+            longEntryIndex: pos.entryIndex,
+            longEntryPrice: pos.entryPrice,
+            longStopPrice: pos.stopPrice,
+            longShares: remainingShares,
+            longBarsHeld: pos.barsHeld,
+            longPendingDividend: pendingDividend,
+            shortEntryDate: bar.date,
+            shortEntryIndex: i,
+            shortEntryPrice: shortEntry,
+            shortStopPrice: shortStop,
+            shortShares,
+            shortBarsHeld: 1,
+            shortPendingDividend: 0,
+            shortSaleProceeds,
+            pendingExit: null,
+            flipAtr: null,
+          };
+          pendingDividend = 0;
+          equityCurve.push({ date: bar.date, equity });
+          continue;
         }
-        pendingDividend = 0;
-        equityCurve.push({ date: bar.date, equity });
-        continue;
       }
 
       if (pos.pendingExit === 'time_stop') {
@@ -351,6 +463,219 @@ export function runEmaLongShortSimulation(
 
       equityCurve.push({ date: bar.date, equity });
       pos.barsHeld += 1;
+      continue;
+    }
+
+    // ── 3b. OPEN PARTIAL BOX ─────────────────────────────────────────────
+    if (state.phase === 'openPartialBox') {
+      const pos = state as Extract<EmaLSPhase, { phase: 'openPartialBox' }>;
+
+      const divPerShare = dividends.get(bar.date) ?? 0;
+      if (divPerShare > 0) {
+        pos.longPendingDividend -= pos.longShares * divPerShare;
+        pos.shortPendingDividend += pos.shortShares * divPerShare;
+      }
+
+      // Helper: cover short and reinvest proceeds back into the long position
+      const reinvestIntoLong = (coverPrice: number, exitReason: TradeRecord['exitReason']) => {
+        const fakeShortPos: Extract<EmaLSPhase, { phase: 'openShort' }> = {
+          phase: 'openShort',
+          entryDate: pos.shortEntryDate,
+          entryIndex: pos.shortEntryIndex,
+          entryPrice: pos.shortEntryPrice,
+          stopPrice: pos.shortStopPrice,
+          shares: pos.shortShares,
+          barsHeld: pos.shortBarsHeld,
+          pendingExit: null,
+          flipAtr: null,
+        };
+        const shortTrade = closeShort(fakeShortPos, bar, i, coverPrice, exitReason, pos.shortPendingDividend, params, tradeId++);
+        equity += shortTrade.netPnl;
+        trades.push(shortTrade);
+
+        const reinvestCash = pos.shortSaleProceeds + shortTrade.grossPnl;
+        const buyPrice = coverPrice + params.slippage * 2; // already slipped for cover; add for buy
+        const additionalShares = reinvestCash > 0 ? Math.floor(reinvestCash / buyPrice) : 0;
+        const totalShares = pos.longShares + additionalShares;
+        const blendedEntry = totalShares > 0
+          ? (pos.longShares * pos.longEntryPrice + additionalShares * buyPrice) / totalShares
+          : pos.longEntryPrice;
+
+        state = {
+          phase: 'openLong',
+          entryDate: pos.longEntryDate,
+          entryIndex: pos.longEntryIndex,
+          entryPrice: blendedEntry,
+          stopPrice: pos.longStopPrice,
+          shares: totalShares > 0 ? totalShares : pos.longShares,
+          barsHeld: pos.longBarsHeld,
+          pendingExit: null,
+          flipAtr: null,
+        };
+        pendingDividend = pos.longPendingDividend;
+      };
+
+      // Priority 1a: Long stop — gap open
+      if (bar.open <= pos.longStopPrice) {
+        const exitPrice = bar.open - params.slippage;
+        const fakeLongPos: Extract<EmaLSPhase, { phase: 'openLong' }> = {
+          phase: 'openLong',
+          entryDate: pos.longEntryDate,
+          entryIndex: pos.longEntryIndex,
+          entryPrice: pos.longEntryPrice,
+          stopPrice: pos.longStopPrice,
+          shares: pos.longShares,
+          barsHeld: pos.longBarsHeld,
+          pendingExit: null,
+          flipAtr: null,
+        };
+        const longTrade = closeLong(fakeLongPos, bar, i, exitPrice, 'stop', pos.longPendingDividend, params, tradeId++);
+        equity += longTrade.netPnl;
+        trades.push(longTrade);
+        addLog(logEntries, i, bar.date, 'STOP_GAP',
+          `Partial box: long gap stop at ${exitPrice.toFixed(2)}; continuing short`);
+        state = {
+          phase: 'openShort',
+          entryDate: pos.shortEntryDate,
+          entryIndex: pos.shortEntryIndex,
+          entryPrice: pos.shortEntryPrice,
+          stopPrice: pos.shortStopPrice,
+          shares: pos.shortShares,
+          barsHeld: pos.shortBarsHeld,
+          pendingExit: null,
+          flipAtr: null,
+        };
+        pendingDividend = pos.shortPendingDividend;
+        equityCurve.push({ date: bar.date, equity });
+        continue;
+      }
+
+      // Priority 1b: Long stop — intraday
+      if (bar.low <= pos.longStopPrice) {
+        const exitPrice = pos.longStopPrice - params.slippage;
+        const fakeLongPos: Extract<EmaLSPhase, { phase: 'openLong' }> = {
+          phase: 'openLong',
+          entryDate: pos.longEntryDate,
+          entryIndex: pos.longEntryIndex,
+          entryPrice: pos.longEntryPrice,
+          stopPrice: pos.longStopPrice,
+          shares: pos.longShares,
+          barsHeld: pos.longBarsHeld,
+          pendingExit: null,
+          flipAtr: null,
+        };
+        const longTrade = closeLong(fakeLongPos, bar, i, exitPrice, 'stop', pos.longPendingDividend, params, tradeId++);
+        equity += longTrade.netPnl;
+        trades.push(longTrade);
+        addLog(logEntries, i, bar.date, 'STOP',
+          `Partial box: long intraday stop at ${exitPrice.toFixed(2)}; continuing short`);
+        state = {
+          phase: 'openShort',
+          entryDate: pos.shortEntryDate,
+          entryIndex: pos.shortEntryIndex,
+          entryPrice: pos.shortEntryPrice,
+          stopPrice: pos.shortStopPrice,
+          shares: pos.shortShares,
+          barsHeld: pos.shortBarsHeld,
+          pendingExit: null,
+          flipAtr: null,
+        };
+        pendingDividend = pos.shortPendingDividend;
+        equityCurve.push({ date: bar.date, equity });
+        continue;
+      }
+
+      // Priority 2a: Short stop — gap open
+      if (bar.open >= pos.shortStopPrice) {
+        const coverPrice = bar.open + params.slippage;
+        addLog(logEntries, i, bar.date, 'STOP_GAP',
+          `Partial box: short gap stop covered at ${coverPrice.toFixed(2)}; reinvesting into long`);
+        reinvestIntoLong(coverPrice, 'stop');
+        equityCurve.push({ date: bar.date, equity });
+        continue;
+      }
+
+      // Priority 2b: Short stop — intraday
+      if (bar.high >= pos.shortStopPrice) {
+        const coverPrice = pos.shortStopPrice + params.slippage;
+        addLog(logEntries, i, bar.date, 'STOP',
+          `Partial box: short intraday stop covered at ${coverPrice.toFixed(2)}; reinvesting into long`);
+        reinvestIntoLong(coverPrice, 'stop');
+        equityCurve.push({ date: bar.date, equity });
+        continue;
+      }
+
+      // Priority 3: pending cover or time stop
+      if (pos.pendingExit === 'cover_short' || pos.pendingExit === 'time_stop_short') {
+        const coverPrice = bar.open + params.slippage;
+        const exitReason: TradeRecord['exitReason'] =
+          pos.pendingExit === 'time_stop_short' ? 'time_stop' : 'target';
+        addLog(logEntries, i, bar.date, 'EMA_COVER_PARTIAL',
+          `Partial box: covering short @ ${coverPrice.toFixed(2)} (${pos.pendingExit}); reinvesting into long`);
+        reinvestIntoLong(coverPrice, exitReason);
+        equityCurve.push({ date: bar.date, equity });
+        continue;
+      }
+
+      // Priority 4: end of test — close both legs
+      if (isLastBar) {
+        const longClosePrice = bar.close;
+        const fakeLongPos: Extract<EmaLSPhase, { phase: 'openLong' }> = {
+          phase: 'openLong',
+          entryDate: pos.longEntryDate,
+          entryIndex: pos.longEntryIndex,
+          entryPrice: pos.longEntryPrice,
+          stopPrice: pos.longStopPrice,
+          shares: pos.longShares,
+          barsHeld: pos.longBarsHeld,
+          pendingExit: null,
+          flipAtr: null,
+        };
+        const longTrade = closeLong(fakeLongPos, bar, i, longClosePrice, 'end_of_test', pos.longPendingDividend, params, tradeId++);
+        equity += longTrade.netPnl;
+        trades.push(longTrade);
+
+        const fakeShortPos: Extract<EmaLSPhase, { phase: 'openShort' }> = {
+          phase: 'openShort',
+          entryDate: pos.shortEntryDate,
+          entryIndex: pos.shortEntryIndex,
+          entryPrice: pos.shortEntryPrice,
+          stopPrice: pos.shortStopPrice,
+          shares: pos.shortShares,
+          barsHeld: pos.shortBarsHeld,
+          pendingExit: null,
+          flipAtr: null,
+        };
+        const shortTrade = closeShort(fakeShortPos, bar, i, longClosePrice, 'end_of_test', pos.shortPendingDividend, params, tradeId++);
+        equity += shortTrade.netPnl;
+        trades.push(shortTrade);
+
+        addLog(logEntries, i, bar.date, 'END_OF_TEST',
+          `Partial box end-of-test: closed long & covered short @ ${longClosePrice.toFixed(2)}`);
+        state = { phase: 'idle' };
+        equityCurve.push({ date: bar.date, equity });
+        continue;
+      }
+
+      // Detection: EMA slope signal or time stop for short leg
+      if (ind) {
+        const slope = ind.emaSlope ?? null;
+        const atr = ind.atr ?? null;
+        if (pos.pendingExit === null && slope !== null && slope >= params.buySlope) {
+          pos.pendingExit = 'cover_short';
+          pos.flipAtr = atr;
+          addLog(logEntries, i, bar.date, 'EMA_COVER_PARTIAL',
+            `EMA slope ${slope.toFixed(3)}% >= buySlope; will cover short next open`);
+        } else if (pos.pendingExit === null && pos.shortBarsHeld >= params.timeStopBars) {
+          pos.pendingExit = 'time_stop_short';
+          addLog(logEntries, i, bar.date, 'TIME_STOP',
+            `Short leg held ${pos.shortBarsHeld} bars; will cover next open`);
+        }
+      }
+
+      equityCurve.push({ date: bar.date, equity });
+      pos.longBarsHeld += 1;
+      pos.shortBarsHeld += 1;
       continue;
     }
 
@@ -489,7 +814,7 @@ export function runEmaLongShortSimulation(
           addLog(logEntries, i, bar.date, 'EMA_BUY',
             `EMA slope ${slope.toFixed(3)}% >= buySlope ${params.buySlope}%; pending long entry next bar`);
           state = { phase: 'pendingEntry_long', atr };
-        } else if (slope !== null && slope <= params.sellSlope) {
+        } else if (params.shortPct !== 0 && slope !== null && slope <= params.sellSlope) {
           addLog(logEntries, i, bar.date, 'EMA_SHORT',
             `EMA slope ${slope.toFixed(3)}% <= sellSlope ${params.sellSlope}%; pending short entry next bar`);
           state = { phase: 'pendingEntry_short', atr };

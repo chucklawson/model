@@ -47,6 +47,8 @@ export default function BatchEmaLongConfigPanel({
   const [fixedValue, setFixedValue] = useState('10000');
   const [dropBoxed, setDropBoxed] = useState(true);
 
+  const [shortPct, setShortPct] = useState(EMA_DEFAULT_PARAMS.shortPct);
+
   // Advanced
   const [atrPeriod, setAtrPeriod] = useState(EMA_DEFAULT_PARAMS.atrPeriod);
   const [stopAtrMult, setStopAtrMult] = useState(EMA_DEFAULT_PARAMS.stopAtrMult);
@@ -68,6 +70,7 @@ export default function BatchEmaLongConfigPanel({
         atrPeriod,
         stopAtrMult,
         timeStopBars,
+        shortPct,
         initialShares: 0,
         initialPrice: 0,
         holdingsMode: false, // overridden per-ticker in the modal
@@ -155,6 +158,20 @@ export default function BatchEmaLongConfigPanel({
           </div>
         </div>
         <p className="text-xs text-slate-500 mt-1">Slope = % change/day (price-normalized).</p>
+      </div>
+
+      <div>
+        <div className="text-xs text-slate-400 mb-1">Short %</div>
+        <input
+          type="number"
+          className={inputCls}
+          value={shortPct}
+          min={0}
+          max={100}
+          step={5}
+          onChange={e => setShortPct(Number(e.target.value))}
+        />
+        <div className="text-xs text-slate-500 mt-1">0 = long-only · 100 = fully short · partial = sell this % of longs</div>
       </div>
 
       <div className="border-t border-slate-600 pt-2">
