@@ -4,10 +4,12 @@ import Globe3D from './Globe3D'
 import Clouds3D from './Clouds3D'
 import DollarRain from './DollarRain'
 import SantaSleigh from './SantaSleigh'
-import { isHolidaySeason } from '../../utils/holidayCheck'
+import FireworksOrbit from './FireworksOrbit'
+import { isHolidaySeason, isNewYearsSeason } from '../../utils/holidayCheck'
 
 export default function GlobeScene() {
   const showSanta = isHolidaySeason()
+  const showFireworks = isNewYearsSeason()
 
   return (
     <div className="w-full h-screen bg-gradient-to-b from-blue-900 to-black">
@@ -35,6 +37,9 @@ export default function GlobeScene() {
 
         {/* Holiday feature: Santa orbiting the globe */}
         {showSanta && <SantaSleigh />}
+
+        {/* New Year feature: fireworks orbiting the globe (Dec 26 – Jan 1) */}
+        {showFireworks && <FireworksOrbit />}
 
         {/* Camera controls */}
         <OrbitControls

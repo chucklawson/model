@@ -39,6 +39,19 @@ export function isHolidaySeason(): boolean {
 }
 
 /**
+ * Check if current date is in the New Year season
+ * (December 26 through January 1 inclusive)
+ */
+export function isNewYearsSeason(): boolean {
+  const now = new Date();
+  const month = now.getMonth(); // 0-indexed
+  const day = now.getDate();
+  if (month === 11 && day >= 26) return true; // Dec 26-31
+  if (month === 0 && day === 1) return true;   // Jan 1
+  return false;
+}
+
+/**
  * Get holiday season date range for current year
  */
 export function getHolidaySeasonDates(): { start: Date; end: Date } {
