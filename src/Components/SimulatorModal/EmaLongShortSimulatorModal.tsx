@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
+import { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { X } from 'lucide-react';
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../../amplify/data/resource';
@@ -63,6 +63,8 @@ export default function EmaLongShortSimulatorModal({ onClose }: Props) {
   const { adjustedData, dividends, loading, error, fetch } = useSimulatorData();
   const { isSnapshotMode, snapshotLots } = useSnapshot();
   const [lots, setLots] = useState<TickerLot[]>([]);
+  const [trackedTicker, setTrackedTicker] = useState('');
+  const [holdingsModeActive, setHoldingsModeActive] = useState(true);
   const [result, setResult] = useState<SimResult | null>(null);
   const [currentParams, setCurrentParams] = useState<EmaSimulatorParams | null>(null);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -110,6 +112,27 @@ export default function EmaLongShortSimulatorModal({ onClose }: Props) {
     });
     return () => sub.unsubscribe();
   }, [isSnapshotMode, snapshotLots]);
+
+  // Resolve net shares from lots for a given ticker — same netting logic as batch modal
+  const resolveSharesFromLots = useCallback((ticker: string): number => {
+    const t = ticker.trim().toUpperCase();
+    let longShares = 0;
+    let shortShares = 0;
+    for (const lot of lots) {
+      if (lot.ticker.toUpperCase() === t) {
+        if (lot.isShort) shortShares += lot.shares;
+        else longShares += lot.shares;
+      }
+    }
+    const net = longShares - shortShares;
+    return net > 0 ? net : 0;
+  }, [lots]);
+
+  // Reactive share count display for the input panel
+  const resolvedSharesDisplay = useMemo(() => {
+    if (!holdingsModeActive || !trackedTicker.trim()) return null;
+    return resolveSharesFromLots(trackedTicker);
+  }, [holdingsModeActive, trackedTicker, resolveSharesFromLots]);
 
   useEffect(() => {
     if (!adjustedData || !currentParams) return;
@@ -208,14 +231,18 @@ export default function EmaLongShortSimulatorModal({ onClose }: Props) {
   }, [currentIndex, result]);
 
   const handleRun = useCallback((params: EmaSimulatorParams) => {
-    setCurrentParams(params);
+    // Resolve initialShares from lots at run time — same technique as batch modal
+    const resolved: EmaSimulatorParams = params.holdingsMode
+      ? { ...params, initialShares: resolveSharesFromLots(params.ticker), initialPrice: 0 }
+      : params;
+    setCurrentParams(resolved);
     setResult(null);
     setSimDurationMs(null);
     setPlayDurationMs(null);
     setIsPlaying(false);
     runStartRef.current = performance.now();
     fetch(params.ticker, params.startDate, params.endDate);
-  }, [fetch]);
+  }, [fetch, resolveSharesFromLots]);
 
   const handleOptimizePeriod = useCallback((
     params: EmaSimulatorParams,
@@ -223,15 +250,19 @@ export default function EmaLongShortSimulatorModal({ onClose }: Props) {
     periodHigh: number,
     periodStep: number,
   ) => {
+    // Resolve initialShares from lots at run time — same technique as batch modal
+    const resolved: EmaSimulatorParams = params.holdingsMode
+      ? { ...params, initialShares: resolveSharesFromLots(params.ticker), initialPrice: 0 }
+      : params;
     optimizeAfterFetchRef.current = { periodLow, periodHigh, periodStep };
-    setCurrentParams(params);
+    setCurrentParams(resolved);
     setResult(null);
     setOptimizerResults(null);
     setIsOptimizing(true);
     setOptimizerProgress({ done: 0, total: 0 });
     runStartRef.current = performance.now();
     fetch(params.ticker, params.startDate, params.endDate);
-  }, [fetch]);
+  }, [fetch, resolveSharesFromLots]);
 
   const handleReset = useCallback(() => {
     setIsPlaying(false);
@@ -249,7 +280,7 @@ export default function EmaLongShortSimulatorModal({ onClose }: Props) {
 
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 bg-slate-800 border-b border-slate-700 flex-shrink-0">
-          <h2 className="text-lg font-bold text-emerald-300">EMA Long/Short Simulator</h2>
+          <h2 className="text-lg font-bold text-emerald-300">EMA Long/Short Optimizer</h2>
           <button onClick={onClose} className="p-1.5 hover:bg-slate-700 rounded-lg transition-colors">
             <X size={20} />
           </button>
@@ -261,9 +292,11 @@ export default function EmaLongShortSimulatorModal({ onClose }: Props) {
           {/* Left: Input panel */}
           <div className="overflow-y-auto flex-shrink-0 p-3">
             <EmaLongSimulatorInputPanel
-              lots={lots}
+              resolvedSharesDisplay={resolvedSharesDisplay}
               onRun={handleRun}
               onOptimizePeriod={handleOptimizePeriod}
+              onTickerChange={setTrackedTicker}
+              onHoldingsModeChange={setHoldingsModeActive}
               loading={loading}
               optimizing={isOptimizing}
               optimizerPeriod={optimizerPeriod}

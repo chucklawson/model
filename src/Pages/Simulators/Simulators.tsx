@@ -255,7 +255,7 @@ function Simulators() {
               <Activity className="text-emerald-600" size={24} />
             </div>
             <div>
-              <h3 className="text-xl font-bold text-slate-800">EMA Long/Short</h3>
+              <h3 className="text-xl font-bold text-slate-800">EMA Long/Short Optimizer</h3>
               <span className="text-xs text-emerald-600 font-semibold">STRATEGY TOOL</span>
             </div>
           </div>
