@@ -17,7 +17,6 @@ const DATES = defaultDates();
 
 interface Props {
   resolvedSharesDisplay: number | null;
-  onRun: (params: EmaSimulatorParams) => void;
   onOptimizePeriod: (params: EmaSimulatorParams, periodLow: number, periodHigh: number, periodStep: number) => void;
   onTickerChange: (ticker: string) => void;
   onHoldingsModeChange: (holdingsMode: boolean) => void;
@@ -28,7 +27,6 @@ interface Props {
 
 export default function EmaLongSimulatorInputPanel({
   resolvedSharesDisplay,
-  onRun,
   onOptimizePeriod,
   onTickerChange,
   onHoldingsModeChange,
@@ -95,11 +93,6 @@ export default function EmaLongSimulatorInputPanel({
       initialPrice: 0,
     };
   }
-
-  const handleRun = () => {
-    if (!ticker.trim() || !startDate || !endDate) return;
-    onRun(buildParams());
-  };
 
   const handleOptimizePeriod = () => {
     if (!ticker.trim() || !startDate || !endDate) return;
@@ -258,15 +251,6 @@ export default function EmaLongSimulatorInputPanel({
           </div>
         </div>
       )}
-
-      <button
-        onClick={handleRun}
-        disabled={loading || optimizing || !ticker.trim()}
-        className="mt-1 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-600
-                   disabled:cursor-not-allowed text-white font-bold rounded-lg transition-colors text-sm"
-      >
-        {loading ? 'Loading data…' : 'Display Simulation'}
-      </button>
 
       <div className="border-t border-slate-600 pt-2">
         <div className="text-xs text-slate-400 mb-1.5">Period Sweep</div>

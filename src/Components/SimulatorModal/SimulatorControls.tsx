@@ -64,10 +64,9 @@ export default function SimulatorControls({
         </button>
       ) : (
         <button
-          onClick={atEnd ? undefined : onPlay}
+          onClick={onPlay}
           className={idleBtnCls}
-          style={atEnd ? { cursor: 'default' } : undefined}
-          title={atEnd ? 'Complete' : 'Play'}
+          title={atEnd ? 'Replay' : 'Play'}
         >
           <Play size={20} />
         </button>

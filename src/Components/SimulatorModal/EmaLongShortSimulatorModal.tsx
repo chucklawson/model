@@ -241,20 +241,6 @@ export default function EmaLongShortSimulatorModal({ onClose }: Props) {
     }
   }, [currentIndex, result]);
 
-  const handleRun = useCallback((params: EmaSimulatorParams) => {
-    // Resolve initialShares from lots at run time — same technique as batch modal
-    const resolved: EmaSimulatorParams = params.holdingsMode
-      ? { ...params, initialShares: resolveSharesFromLots(params.ticker), initialPrice: 0 }
-      : params;
-    setCurrentParams(resolved);
-    setResult(null);
-    setSimDurationMs(null);
-    setPlayDurationMs(null);
-    setIsPlaying(false);
-    runStartRef.current = performance.now();
-    fetch(params.ticker, params.startDate, params.endDate);
-  }, [fetch, resolveSharesFromLots]);
-
   const handleOptimizePeriod = useCallback((
     params: EmaSimulatorParams,
     periodLow: number,
@@ -304,7 +290,6 @@ export default function EmaLongShortSimulatorModal({ onClose }: Props) {
           <div className="overflow-y-auto flex-shrink-0 p-3">
             <EmaLongSimulatorInputPanel
               resolvedSharesDisplay={resolvedSharesDisplay}
-              onRun={handleRun}
               onOptimizePeriod={handleOptimizePeriod}
               onTickerChange={setTrackedTicker}
               onHoldingsModeChange={setHoldingsModeActive}
@@ -414,6 +399,7 @@ export default function EmaLongShortSimulatorModal({ onClose }: Props) {
                     if (speedMs === 0) {
                       setCurrentIndex(totalBars - 1);
                     } else {
+                      if (currentIndex >= totalBars - 1) setCurrentIndex(0);
                       setIsPlaying(true);
                     }
                   }}
@@ -456,7 +442,7 @@ export default function EmaLongShortSimulatorModal({ onClose }: Props) {
 
             {!result && !loading && !error && !runError && (
               <div className="flex-1 flex items-center justify-center text-slate-500 text-sm">
-                Enter parameters and click Run Simulation to begin.
+                Enter parameters and click Optimize Period to begin.
               </div>
             )}
           </div>
