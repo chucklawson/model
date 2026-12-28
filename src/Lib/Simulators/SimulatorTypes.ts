@@ -141,7 +141,9 @@ export type LogEvent =
   | 'EMA_FLIP_SHORT'
   | 'EMA_FLIP_LONG'
   | 'EMA_PARTIAL_SHORT'
-  | 'EMA_COVER_PARTIAL';
+  | 'EMA_COVER_PARTIAL'
+  | 'EMA_SELL_PARTIAL'
+  | 'EMA_REINVEST';
 
 export interface LogEntry {
   barIndex: number;
@@ -159,7 +161,7 @@ export interface TradeRecord {
   entryPrice: number;
   exitPrice: number;
   shares: number;
-  exitReason: 'stop' | 'target' | 'time_stop' | 'end_of_test';
+  exitReason: 'stop' | 'target' | 'time_stop' | 'end_of_test' | 'partial_sell';
   grossPnl: number;
   dividendCharged: number;
   borrowCharged: number;
