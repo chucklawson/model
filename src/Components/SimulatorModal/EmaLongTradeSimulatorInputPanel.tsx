@@ -17,12 +17,13 @@ const DATES = defaultDates();
 
 interface Props {
   resolvedSharesDisplay?: number | null;
-  onOptimizePeriod: (params: EmaLongTradeSimulatorParams, periodLow: number, periodHigh: number, periodStep: number) => void;
+  onOptimizePeriod: (params: EmaLongTradeSimulatorParams, periodLow: number, periodHigh: number, periodStep: number, optimizePct: boolean) => void;
   onTickerChange?: (ticker: string) => void;
   onHoldingsModeChange?: (holdingsMode: boolean) => void;
   loading: boolean;
   optimizing?: boolean;
   optimizerPeriod?: number | null;
+  optimizerTradePct?: number | null;
 }
 
 export default function EmaLongTradeSimulatorInputPanel({
@@ -33,6 +34,7 @@ export default function EmaLongTradeSimulatorInputPanel({
   loading,
   optimizing,
   optimizerPeriod,
+  optimizerTradePct,
 }: Props) {
   const [ticker, setTicker] = useState('');
   const [startDate, setStartDate] = useState(DATES.start);
@@ -51,6 +53,7 @@ export default function EmaLongTradeSimulatorInputPanel({
   const [periodLow, setPeriodLow] = useState(10);
   const [periodHigh, setPeriodHigh] = useState(225);
   const [periodStep, setPeriodStep] = useState(1);
+  const [optimizePct, setOptimizePct] = useState(false);
 
   const [tradePct, setTradePct] = useState(EMA_LONG_TRADE_DEFAULT_PARAMS.tradePct);
 
@@ -61,6 +64,10 @@ export default function EmaLongTradeSimulatorInputPanel({
   useEffect(() => {
     if (optimizerPeriod != null) setEmaPeriod(optimizerPeriod);
   }, [optimizerPeriod]);
+
+  useEffect(() => {
+    if (optimizerTradePct != null) setTradePct(optimizerTradePct);
+  }, [optimizerTradePct]);
 
   const handleTickerChange = (val: string) => {
     const upper = val.toUpperCase();
@@ -96,7 +103,7 @@ export default function EmaLongTradeSimulatorInputPanel({
 
   const handleOptimizePeriod = () => {
     if (!ticker.trim() || !startDate || !endDate) return;
-    onOptimizePeriod(buildParams(), periodLow, periodHigh, periodStep);
+    onOptimizePeriod(buildParams(), periodLow, periodHigh, periodStep, optimizePct);
   };
 
   const inputCls = 'w-full border border-slate-300 rounded px-2 py-1 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-400';
@@ -174,12 +181,12 @@ export default function EmaLongTradeSimulatorInputPanel({
           type="number"
           className={inputCls}
           value={tradePct}
-          min={1}
+          min={0}
           max={100}
           step={5}
           onChange={e => setTradePct(Number(e.target.value))}
         />
-        <div className="text-xs text-slate-500 mt-1">% of shares to sell on SELL signal</div>
+        <div className="text-xs text-slate-500 mt-1">% of shares to sell on SELL signal (0 = never sell)</div>
       </div>
 
       {/* Position Basis */}
@@ -285,6 +292,20 @@ export default function EmaLongTradeSimulatorInputPanel({
               onChange={e => setPeriodStep(Number(e.target.value))} />
           </div>
         </div>
+        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none">
+          <input
+            type="checkbox"
+            checked={optimizePct}
+            onChange={e => setOptimizePct(e.target.checked)}
+            className="accent-violet-400 w-3.5 h-3.5"
+          />
+          Optimize Percentage
+        </label>
+        {optimizePct && (
+          <div className="text-xs text-slate-500">
+            Sweeps Trade % 0–100 (step 5) for each period — 21× more tests
+          </div>
+        )}
         <button
           onClick={handleOptimizePeriod}
           disabled={loading || optimizing || !ticker.trim()}

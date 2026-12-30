@@ -61,7 +61,7 @@ export const EMA_LONG_TRADE_DEFAULT_PARAMS: Omit<EmaLongTradeSimulatorParams, 't
   sellSlope: -0.1,
   atrPeriod: 14,
   stopAtrMult: 2,
-  timeStopBars: 90,
+  timeStopBars: 365,
   initialShares: 0,
   initialPrice: 0,
   holdingsMode: false,

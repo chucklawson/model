@@ -76,10 +76,12 @@ export default function EmaLongTradeSimulatorModal({ onClose }: Props) {
   const [optimizerProgress, setOptimizerProgress] = useState({ done: 0, total: 0 });
   const [optimizerResults, setOptimizerResults] = useState<EmaLongTradeOptimizerResult[] | null>(null);
   const [optimizerPeriod, setOptimizerPeriod] = useState<number | null>(null);
+  const [optimizerTradePct, setOptimizerTradePct] = useState<number | null>(null);
+  const [optimizePctActive, setOptimizePctActive] = useState(false);
   const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const runStartRef = useRef<number | null>(null);
   const playStartRef = useRef<number | null>(null);
-  const optimizeAfterFetchRef = useRef<{ periodLow: number; periodHigh: number; periodStep: number } | null>(null);
+  const optimizeAfterFetchRef = useRef<{ periodLow: number; periodHigh: number; periodStep: number; optimizePct: boolean } | null>(null);
 
   useEffect(() => {
     if (isSnapshotMode) {
@@ -160,7 +162,7 @@ export default function EmaLongTradeSimulatorModal({ onClose }: Props) {
       }));
 
       if (optimizeAfterFetchRef.current !== null) {
-        const { periodLow, periodHigh, periodStep } = optimizeAfterFetchRef.current;
+        const { periodLow, periodHigh, periodStep, optimizePct } = optimizeAfterFetchRef.current;
         optimizeAfterFetchRef.current = null;
 
         let paramsForOptimizer = currentParams;
@@ -172,13 +174,16 @@ export default function EmaLongTradeSimulatorModal({ onClose }: Props) {
           paramsForOptimizer = { ...currentParams, initialShares: resolvedShares, initialPrice: firstOpen };
         }
 
+        setOptimizePctActive(optimizePct);
         runEmaLongTradeOptimizer(adjustedData, dividends, paramsForOptimizer, periodLow, periodHigh, periodStep,
-          (done, total) => setOptimizerProgress({ done, total })
+          (done, total) => setOptimizerProgress({ done, total }),
+          optimizePct,
         ).then(results => {
           setOptimizerResults(results);
           setIsOptimizing(false);
           if (results.length > 0) {
             setOptimizerPeriod(results[0].params.emaPeriod);
+            setOptimizerTradePct(results[0].params.tradePct);
             setCurrentParams(results[0].params);
           }
         }).catch(err => {
@@ -241,14 +246,17 @@ export default function EmaLongTradeSimulatorModal({ onClose }: Props) {
     periodLow: number,
     periodHigh: number,
     periodStep: number,
+    optimizePct: boolean,
   ) => {
     const resolved: EmaLongTradeSimulatorParams = params.holdingsMode
       ? { ...params, initialShares: resolveSharesFromLots(params.ticker), initialPrice: 0 }
       : params;
-    optimizeAfterFetchRef.current = { periodLow, periodHigh, periodStep };
+    optimizeAfterFetchRef.current = { periodLow, periodHigh, periodStep, optimizePct };
     setCurrentParams(resolved);
     setResult(null);
     setOptimizerResults(null);
+    setOptimizerPeriod(null);
+    setOptimizerTradePct(null);
     setIsOptimizing(true);
     setOptimizerProgress({ done: 0, total: 0 });
     runStartRef.current = performance.now();
@@ -290,6 +298,7 @@ export default function EmaLongTradeSimulatorModal({ onClose }: Props) {
               loading={loading}
               optimizing={isOptimizing}
               optimizerPeriod={optimizerPeriod}
+              optimizerTradePct={optimizerTradePct}
             />
           </div>
 
@@ -310,7 +319,7 @@ export default function EmaLongTradeSimulatorModal({ onClose }: Props) {
             {isOptimizing && (
               <div className="bg-slate-800 rounded-lg px-4 py-3 text-sm flex-shrink-0">
                 <div className="flex justify-between text-slate-300 mb-1.5">
-                  <span>Optimizing… {optimizerProgress.done} / {optimizerProgress.total} periods</span>
+                  <span>Optimizing… {optimizerProgress.done} / {optimizerProgress.total} {optimizePctActive ? 'combinations' : 'periods'}</span>
                 </div>
                 <div className="w-full bg-slate-700 rounded-full h-2">
                   <div
@@ -325,7 +334,9 @@ export default function EmaLongTradeSimulatorModal({ onClose }: Props) {
               <div className="bg-slate-800 rounded-lg p-3 text-xs flex-shrink-0">
                 <div className="flex justify-between items-center mb-2">
                   <span className="text-cyan-300 font-bold">
-                    Period Sweep — {optimizerResults.length} periods tested
+                    {optimizePctActive
+                      ? `Period + % Sweep — ${optimizerResults.length} combinations tested`
+                      : `Period Sweep — ${optimizerResults.length} periods tested`}
                   </span>
                   <button
                     onClick={() => setOptimizerResults(null)}
@@ -338,6 +349,7 @@ export default function EmaLongTradeSimulatorModal({ onClose }: Props) {
                   <thead>
                     <tr className="text-slate-400 border-b border-slate-700">
                       <th className="pb-1 pr-3">Period</th>
+                      {optimizePctActive && <th className="pb-1 pr-3 text-right">Trade%</th>}
                       <th className="pb-1 pr-3 text-right">Net P&amp;L</th>
                       <th className="pb-1 pr-3 text-right">Trades</th>
                       <th className="pb-1"></th>
@@ -347,6 +359,9 @@ export default function EmaLongTradeSimulatorModal({ onClose }: Props) {
                     {optimizerResults.slice(0, 10).map((r, i) => (
                       <tr key={i} className={`border-b border-slate-700/50 ${i === 0 ? 'text-cyan-200' : 'text-slate-300'}`}>
                         <td className="py-1 pr-3 font-mono font-bold">{r.params.emaPeriod}</td>
+                        {optimizePctActive && (
+                          <td className="py-1 pr-3 text-right font-mono">{r.params.tradePct}%</td>
+                        )}
                         <td className={`py-1 pr-3 text-right font-mono ${r.totalNetPnl >= 0 ? 'text-green-400' : 'text-red-400'}`}>
                           {r.totalNetPnl >= 0 ? '+' : ''}{r.totalNetPnl.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 })}
                         </td>
@@ -358,6 +373,7 @@ export default function EmaLongTradeSimulatorModal({ onClose }: Props) {
                             <button
                               onClick={() => {
                                 setOptimizerPeriod(r.params.emaPeriod);
+                                setOptimizerTradePct(r.params.tradePct);
                                 setCurrentParams(r.params);
                               }}
                               className="text-cyan-400 hover:text-cyan-200 px-1.5 py-0.5 rounded hover:bg-slate-700 transition-colors"

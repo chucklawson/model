@@ -166,12 +166,12 @@ export default function BatchEmaLongTradeConfigPanel({
           type="number"
           className={inputCls}
           value={tradePct}
-          min={1}
+          min={0}
           max={100}
           step={5}
           onChange={e => setTradePct(Number(e.target.value))}
         />
-        <div className="text-xs text-slate-500 mt-1">% of shares to sell on SELL signal</div>
+        <div className="text-xs text-slate-500 mt-1">% of shares to sell on SELL signal (0 = never sell)</div>
       </div>
 
       <div className="border-t border-slate-600 pt-2">

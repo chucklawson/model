@@ -49,6 +49,7 @@ function Simulators() {
 
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 max-w-7xl mx-auto">
 
+        {/* 1. Buy & Hold */}
         <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-sky-500">
           <div className="flex items-start gap-4 mb-4">
             <div className="bg-sky-100 p-3 rounded-lg">
@@ -83,244 +84,7 @@ function Simulators() {
           </button>
         </div>
 
-        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-emerald-500">
-          <div className="flex items-start gap-4 mb-4">
-            <div className="bg-emerald-100 p-3 rounded-lg">
-              <Activity className="text-emerald-600" size={24} />
-            </div>
-            <div>
-              <h3 className="text-xl font-bold text-slate-800">Batch EMA Long/Short Optimizer</h3>
-              <span className="text-xs text-emerald-600 font-semibold">PORTFOLIO TOOL</span>
-            </div>
-          </div>
-
-          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
-            Run the EMA Long/Short period optimizer across every ticker in selected portfolios.
-            Sweeps periods 2–225 to find the best always-in period for each ticker independently.
-          </p>
-
-          <ul className="text-xs text-slate-500 mb-6 space-y-1">
-            <li>• Selects tickers from your portfolios automatically</li>
-            <li>• Sweeps EMA periods 2–225 to maximize long/short profit per ticker</li>
-            <li>• Spreadsheet view: LONG/SHORT/HOLD signal, best period, win rate, P&amp;L</li>
-            <li>• Compare strategy return vs. ticker buy-and-hold</li>
-          </ul>
-
-          <button
-            onClick={() => setShowBatchEmaLongShort(true)}
-            className="w-full px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white
-                       rounded-lg font-bold hover:from-emerald-700 hover:to-teal-700
-                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
-          >
-            <Activity size={20} />
-            Launch Optimizer
-          </button>
-        </div>
-
-        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-cyan-500">
-          <div className="flex items-start gap-4 mb-4">
-            <div className="bg-cyan-100 p-3 rounded-lg">
-              <Activity className="text-cyan-600" size={24} />
-            </div>
-            <div>
-              <h3 className="text-xl font-bold text-slate-800">Short Mean Reversion</h3>
-              <span className="text-xs text-cyan-600 font-semibold">STRATEGY TOOL</span>
-            </div>
-          </div>
-
-          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
-            Short stocks when price breaks above Bollinger Bands with confirming
-            RSI and Stochastic overbought signals. Covers at the middle band.
-          </p>
-
-          <ul className="text-xs text-slate-500 mb-6 space-y-1">
-            <li>• Bollinger Bands + RSI + Stochastic setup</li>
-            <li>• ADX trend veto on trigger bar</li>
-            <li>• ATR-based position sizing and stop</li>
-            <li>• Play / pause / step playback with speed control</li>
-          </ul>
-
-          <button
-            onClick={() => setShowShortMeanReversion(true)}
-            className="w-full px-6 py-3 bg-gradient-to-r from-cyan-600 to-teal-600 text-white
-                       rounded-lg font-bold hover:from-cyan-700 hover:to-teal-700
-                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
-          >
-            <Activity size={20} />
-            Launch Simulator
-          </button>
-        </div>
-
-        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-teal-500">
-          <div className="flex items-start gap-4 mb-4">
-            <div className="bg-teal-100 p-3 rounded-lg">
-              <Activity className="text-teal-600" size={24} />
-            </div>
-            <div>
-              <h3 className="text-xl font-bold text-slate-800">Long Mean Reversion</h3>
-              <span className="text-xs text-teal-600 font-semibold">STRATEGY TOOL</span>
-            </div>
-          </div>
-
-          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
-            Buy stocks when price breaks below Bollinger Bands with confirming
-            RSI and Stochastic oversold signals. Covers at the middle band.
-          </p>
-
-          <ul className="text-xs text-slate-500 mb-6 space-y-1">
-            <li>• Bollinger Bands + RSI + Stochastic setup</li>
-            <li>• ADX downtrend veto on trigger bar</li>
-            <li>• ATR-based position sizing and stop</li>
-            <li>• Play / pause / step playback with speed control</li>
-          </ul>
-
-          <button
-            onClick={() => setShowLongMeanReversion(true)}
-            className="w-full px-6 py-3 bg-gradient-to-r from-teal-600 to-cyan-600 text-white
-                       rounded-lg font-bold hover:from-teal-700 hover:to-cyan-700
-                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
-          >
-            <Activity size={20} />
-            Launch Simulator
-          </button>
-        </div>
-
-        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-indigo-500">
-          <div className="flex items-start gap-4 mb-4">
-            <div className="bg-indigo-100 p-3 rounded-lg">
-              <Activity className="text-indigo-600" size={24} />
-            </div>
-            <div>
-              <h3 className="text-xl font-bold text-slate-800">EMA Long Trend</h3>
-              <span className="text-xs text-indigo-600 font-semibold">STRATEGY TOOL</span>
-            </div>
-          </div>
-
-          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
-            Buy when the EMA slope turns positive, sell when it turns negative.
-            Uses the same EMA algorithm and period as the Portfolios chart.
-          </p>
-
-          <ul className="text-xs text-slate-500 mb-6 space-y-1">
-            <li>• EMA slope buy/sell signals (default period 10)</li>
-            <li>• Configurable slope thresholds (buy ≥ 0.5, sell ≤ −0.5)</li>
-            <li>• ATR-based position sizing and stop</li>
-            <li>• Play / pause / step playback with speed control</li>
-          </ul>
-
-          <button
-            onClick={() => setShowEmaLong(true)}
-            className="w-full px-6 py-3 bg-gradient-to-r from-indigo-600 to-violet-600 text-white
-                       rounded-lg font-bold hover:from-indigo-700 hover:to-violet-700
-                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
-          >
-            <Activity size={20} />
-            Launch Simulator
-          </button>
-        </div>
-
-        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-rose-500">
-          <div className="flex items-start gap-4 mb-4">
-            <div className="bg-rose-100 p-3 rounded-lg">
-              <Activity className="text-rose-600" size={24} />
-            </div>
-            <div>
-              <h3 className="text-xl font-bold text-slate-800">EMA Short Trend</h3>
-              <span className="text-xs text-rose-600 font-semibold">STRATEGY TOOL</span>
-            </div>
-          </div>
-
-          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
-            Short when the EMA slope turns negative, cover when it turns positive.
-            Mirror of the EMA Long Trend using the same slope-based algorithm.
-          </p>
-
-          <ul className="text-xs text-slate-500 mb-6 space-y-1">
-            <li>• EMA slope short/cover signals</li>
-            <li>• Stop loss placed above entry (ATR-based)</li>
-            <li>• Dividends charged to short position</li>
-            <li>• Play / pause / step playback with speed control</li>
-          </ul>
-
-          <button
-            onClick={() => setShowEmaShort(true)}
-            className="w-full px-6 py-3 bg-gradient-to-r from-rose-600 to-pink-600 text-white
-                       rounded-lg font-bold hover:from-rose-700 hover:to-pink-700
-                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
-          >
-            <Activity size={20} />
-            Launch Simulator
-          </button>
-        </div>
-
-        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-emerald-500">
-          <div className="flex items-start gap-4 mb-4">
-            <div className="bg-emerald-100 p-3 rounded-lg">
-              <Activity className="text-emerald-600" size={24} />
-            </div>
-            <div>
-              <h3 className="text-xl font-bold text-slate-800">EMA Long/Short Optimizer</h3>
-              <span className="text-xs text-emerald-600 font-semibold">STRATEGY TOOL</span>
-            </div>
-          </div>
-
-          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
-            Always in a position: go long on BUY signal, flip to short on SELL signal.
-            Covers and reverses on opposite signals; holds through HOLD periods.
-          </p>
-
-          <ul className="text-xs text-slate-500 mb-6 space-y-1">
-            <li>• Flips long↔short on opposite EMA slope signal</li>
-            <li>• Holds through neutral (HOLD) slope periods</li>
-            <li>• Stop exits to idle — awaits next signal to re-enter</li>
-            <li>• Play / pause / step playback with speed control</li>
-          </ul>
-
-          <button
-            onClick={() => setShowEmaLongShort(true)}
-            className="w-full px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white
-                       rounded-lg font-bold hover:from-emerald-700 hover:to-teal-700
-                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
-          >
-            <Activity size={20} />
-            Launch Simulator
-          </button>
-        </div>
-
-        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-teal-500">
-          <div className="flex items-start gap-4 mb-4">
-            <div className="bg-teal-100 p-3 rounded-lg">
-              <Activity className="text-teal-600" size={24} />
-            </div>
-            <div>
-              <h3 className="text-xl font-bold text-slate-800">EMA Long/Trade Optimizer</h3>
-              <span className="text-xs text-teal-600 font-semibold">STRATEGY TOOL</span>
-            </div>
-          </div>
-
-          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
-            Single-ticker Long/Trade simulator: sell a portion on SELL signal, reinvest proceeds
-            on BUY signal. Finds the optimal EMA period then plays back bar by bar.
-          </p>
-
-          <ul className="text-xs text-slate-500 mb-6 space-y-1">
-            <li>• Optimize EMA period for a single ticker</li>
-            <li>• Sells configurable % on SELL, reinvests on BUY</li>
-            <li>• Never goes short — always holds a long position</li>
-            <li>• Play / pause / step playback with speed control</li>
-          </ul>
-
-          <button
-            onClick={() => setShowEmaLongTrade(true)}
-            className="w-full px-6 py-3 bg-gradient-to-r from-teal-600 to-cyan-600 text-white
-                       rounded-lg font-bold hover:from-teal-700 hover:to-cyan-700
-                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
-          >
-            <Activity size={20} />
-            Launch Simulator
-          </button>
-        </div>
-
+        {/* 2. Batch EMA Long/Trade Optimizer */}
         <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-cyan-500">
           <div className="flex items-start gap-4 mb-4">
             <div className="bg-cyan-100 p-3 rounded-lg">
@@ -355,33 +119,69 @@ function Simulators() {
           </button>
         </div>
 
-        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-amber-500">
+        {/* 3. EMA Long/Trade Optimizer (single-ticker) */}
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-teal-500">
           <div className="flex items-start gap-4 mb-4">
-            <div className="bg-amber-100 p-3 rounded-lg">
-              <Activity className="text-amber-600" size={24} />
+            <div className="bg-teal-100 p-3 rounded-lg">
+              <Activity className="text-teal-600" size={24} />
             </div>
             <div>
-              <h3 className="text-xl font-bold text-slate-800">Batch Short Optimizer</h3>
-              <span className="text-xs text-amber-600 font-semibold">PORTFOLIO TOOL</span>
+              <h3 className="text-xl font-bold text-slate-800">EMA Long/Trade Optimizer</h3>
+              <span className="text-xs text-teal-600 font-semibold">STRATEGY TOOL</span>
             </div>
           </div>
 
           <p className="text-slate-600 mb-4 text-sm leading-relaxed">
-            Run the Short Mean Reversion optimizer across every ticker in selected portfolios.
-            Finds the best indicator combination for each ticker independently.
+            Single-ticker Long/Trade simulator: sell a portion on SELL signal, reinvest proceeds
+            on BUY signal. Finds the optimal EMA period then plays back bar by bar.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• Optimize EMA period for a single ticker</li>
+            <li>• Sells configurable % on SELL, reinvests on BUY</li>
+            <li>• Never goes short — always holds a long position</li>
+            <li>• Play / pause / step playback with speed control</li>
+          </ul>
+
+          <button
+            onClick={() => setShowEmaLongTrade(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-teal-600 to-cyan-600 text-white
+                       rounded-lg font-bold hover:from-teal-700 hover:to-cyan-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Simulator
+          </button>
+        </div>
+
+        {/* 4. Batch EMA Long/Short Optimizer */}
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-emerald-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-emerald-100 p-3 rounded-lg">
+              <Activity className="text-emerald-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">Batch EMA Long/Short Optimizer</h3>
+              <span className="text-xs text-emerald-600 font-semibold">PORTFOLIO TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Run the EMA Long/Short period optimizer across every ticker in selected portfolios.
+            Sweeps periods 2–225 to find the best always-in period for each ticker independently.
           </p>
 
           <ul className="text-xs text-slate-500 mb-6 space-y-1">
             <li>• Selects tickers from your portfolios automatically</li>
-            <li>• Maximizes profit for each ticker independently</li>
-            <li>• Spreadsheet view: badge, win rate, P&amp;L, drawdown</li>
+            <li>• Sweeps EMA periods 2–225 to maximize long/short profit per ticker</li>
+            <li>• Spreadsheet view: LONG/SHORT/HOLD signal, best period, win rate, P&amp;L</li>
             <li>• Compare strategy return vs. ticker buy-and-hold</li>
           </ul>
 
           <button
-            onClick={() => setShowBatchShort(true)}
-            className="w-full px-6 py-3 bg-gradient-to-r from-amber-600 to-orange-600 text-white
-                       rounded-lg font-bold hover:from-amber-700 hover:to-orange-700
+            onClick={() => setShowBatchEmaLongShort(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white
+                       rounded-lg font-bold hover:from-emerald-700 hover:to-teal-700
                        transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
           >
             <Activity size={20} />
@@ -389,6 +189,77 @@ function Simulators() {
           </button>
         </div>
 
+        {/* 5. EMA Long/Short Optimizer (single-ticker) */}
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-emerald-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-emerald-100 p-3 rounded-lg">
+              <Activity className="text-emerald-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">EMA Long/Short Optimizer</h3>
+              <span className="text-xs text-emerald-600 font-semibold">STRATEGY TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Always in a position: go long on BUY signal, flip to short on SELL signal.
+            Covers and reverses on opposite signals; holds through HOLD periods.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• Flips long↔short on opposite EMA slope signal</li>
+            <li>• Holds through neutral (HOLD) slope periods</li>
+            <li>• Stop exits to idle — awaits next signal to re-enter</li>
+            <li>• Play / pause / step playback with speed control</li>
+          </ul>
+
+          <button
+            onClick={() => setShowEmaLongShort(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-emerald-600 to-teal-600 text-white
+                       rounded-lg font-bold hover:from-emerald-700 hover:to-teal-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Simulator
+          </button>
+        </div>
+
+        {/* 6. EMA Long Trend */}
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-indigo-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-indigo-100 p-3 rounded-lg">
+              <Activity className="text-indigo-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">EMA Long Trend</h3>
+              <span className="text-xs text-indigo-600 font-semibold">STRATEGY TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Buy when the EMA slope turns positive, sell when it turns negative.
+            Uses the same EMA algorithm and period as the Portfolios chart.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• EMA slope buy/sell signals (default period 10)</li>
+            <li>• Configurable slope thresholds (buy ≥ 0.5, sell ≤ −0.5)</li>
+            <li>• ATR-based position sizing and stop</li>
+            <li>• Play / pause / step playback with speed control</li>
+          </ul>
+
+          <button
+            onClick={() => setShowEmaLong(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-indigo-600 to-violet-600 text-white
+                       rounded-lg font-bold hover:from-indigo-700 hover:to-violet-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Simulator
+          </button>
+        </div>
+
+        {/* 7. Batch EMA Long Optimizer */}
         <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-violet-500">
           <div className="flex items-start gap-4 mb-4">
             <div className="bg-violet-100 p-3 rounded-lg">
@@ -423,6 +294,42 @@ function Simulators() {
           </button>
         </div>
 
+        {/* 8. EMA Short Trend */}
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-rose-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-rose-100 p-3 rounded-lg">
+              <Activity className="text-rose-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">EMA Short Trend</h3>
+              <span className="text-xs text-rose-600 font-semibold">STRATEGY TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Short when the EMA slope turns negative, cover when it turns positive.
+            Mirror of the EMA Long Trend using the same slope-based algorithm.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• EMA slope short/cover signals</li>
+            <li>• Stop loss placed above entry (ATR-based)</li>
+            <li>• Dividends charged to short position</li>
+            <li>• Play / pause / step playback with speed control</li>
+          </ul>
+
+          <button
+            onClick={() => setShowEmaShort(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-rose-600 to-pink-600 text-white
+                       rounded-lg font-bold hover:from-rose-700 hover:to-pink-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Simulator
+          </button>
+        </div>
+
+        {/* 9. Batch EMA Short Optimizer */}
         <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-orange-500">
           <div className="flex items-start gap-4 mb-4">
             <div className="bg-orange-100 p-3 rounded-lg">
@@ -457,6 +364,7 @@ function Simulators() {
           </button>
         </div>
 
+        {/* 10. Deep Regression */}
         <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-purple-500">
           <div className="flex items-start gap-4 mb-4">
             <div className="bg-purple-100 p-3 rounded-lg">
@@ -491,6 +399,7 @@ function Simulators() {
           </button>
         </div>
 
+        {/* 11. Batch Deep Regression */}
         <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-fuchsia-500">
           <div className="flex items-start gap-4 mb-4">
             <div className="bg-fuchsia-100 p-3 rounded-lg">
@@ -518,6 +427,111 @@ function Simulators() {
             onClick={() => setShowBatchDeepRegression(true)}
             className="w-full px-6 py-3 bg-gradient-to-r from-fuchsia-600 to-purple-600 text-white
                        rounded-lg font-bold hover:from-fuchsia-700 hover:to-purple-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Optimizer
+          </button>
+        </div>
+
+        {/* 12. Short Mean Reversion */}
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-pink-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-pink-100 p-3 rounded-lg">
+              <Activity className="text-pink-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">Short Mean Reversion</h3>
+              <span className="text-xs text-pink-600 font-semibold">STRATEGY TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Short stocks when price breaks above Bollinger Bands with confirming
+            RSI and Stochastic overbought signals. Covers at the middle band.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• Bollinger Bands + RSI + Stochastic setup</li>
+            <li>• ADX trend veto on trigger bar</li>
+            <li>• ATR-based position sizing and stop</li>
+            <li>• Play / pause / step playback with speed control</li>
+          </ul>
+
+          <button
+            onClick={() => setShowShortMeanReversion(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-pink-600 to-rose-600 text-white
+                       rounded-lg font-bold hover:from-pink-700 hover:to-rose-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Simulator
+          </button>
+        </div>
+
+        {/* 13. Long Mean Reversion */}
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-teal-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-teal-100 p-3 rounded-lg">
+              <Activity className="text-teal-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">Long Mean Reversion</h3>
+              <span className="text-xs text-teal-600 font-semibold">STRATEGY TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Buy stocks when price breaks below Bollinger Bands with confirming
+            RSI and Stochastic oversold signals. Covers at the middle band.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• Bollinger Bands + RSI + Stochastic setup</li>
+            <li>• ADX downtrend veto on trigger bar</li>
+            <li>• ATR-based position sizing and stop</li>
+            <li>• Play / pause / step playback with speed control</li>
+          </ul>
+
+          <button
+            onClick={() => setShowLongMeanReversion(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-teal-600 to-cyan-600 text-white
+                       rounded-lg font-bold hover:from-teal-700 hover:to-cyan-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Simulator
+          </button>
+        </div>
+
+        {/* 14. Batch Short Optimizer */}
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-amber-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-amber-100 p-3 rounded-lg">
+              <Activity className="text-amber-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">Batch Short Optimizer</h3>
+              <span className="text-xs text-amber-600 font-semibold">PORTFOLIO TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Run the Short Mean Reversion optimizer across every ticker in selected portfolios.
+            Finds the best indicator combination for each ticker independently.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• Selects tickers from your portfolios automatically</li>
+            <li>• Maximizes profit for each ticker independently</li>
+            <li>• Spreadsheet view: badge, win rate, P&amp;L, drawdown</li>
+            <li>• Compare strategy return vs. ticker buy-and-hold</li>
+          </ul>
+
+          <button
+            onClick={() => setShowBatchShort(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-amber-600 to-orange-600 text-white
+                       rounded-lg font-bold hover:from-amber-700 hover:to-orange-700
                        transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
           >
             <Activity size={20} />

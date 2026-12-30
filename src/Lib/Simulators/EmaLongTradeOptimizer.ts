@@ -15,10 +15,19 @@ export async function runEmaLongTradeOptimizer(
   periodHigh: number,
   periodStep: number,
   onProgress: (done: number, total: number) => void,
+  optimizePct = false,
 ): Promise<EmaLongTradeOptimizerResult[]> {
   const paramsBatch: EmaLongTradeSimulatorParams[] = [];
-  for (let p = periodLow; p <= periodHigh; p += periodStep) {
-    paramsBatch.push({ ...baseParams, emaPeriod: p });
+  if (optimizePct) {
+    for (let p = periodLow; p <= periodHigh; p += periodStep) {
+      for (let t = 0; t <= 100; t += 5) {
+        paramsBatch.push({ ...baseParams, emaPeriod: p, tradePct: t });
+      }
+    }
+  } else {
+    for (let p = periodLow; p <= periodHigh; p += periodStep) {
+      paramsBatch.push({ ...baseParams, emaPeriod: p });
+    }
   }
 
   const total = paramsBatch.length;
@@ -62,6 +71,8 @@ export async function runEmaLongTradeOptimizer(
   return all.sort((a, b) => {
     const pnlDiff = b.totalNetPnl - a.totalNetPnl;
     if (pnlDiff !== 0) return pnlDiff;
-    return a.params.emaPeriod - b.params.emaPeriod;
+    const periodDiff = a.params.emaPeriod - b.params.emaPeriod;
+    if (periodDiff !== 0) return periodDiff;
+    return a.params.tradePct - b.params.tradePct;
   });
 }

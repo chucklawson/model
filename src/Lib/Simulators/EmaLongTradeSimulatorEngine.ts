@@ -272,7 +272,7 @@ export function runEmaLongTradeSimulation(
       if (ind) {
         const slope = ind.emaSlope ?? null;
         if (pos.pendingExit === null && slope !== null) {
-          if (slope <= params.sellSlope && pos.cashBuffer === 0) {
+          if (params.tradePct > 0 && slope <= params.sellSlope && pos.cashBuffer === 0) {
             pos.pendingExit = 'sell_partial';
             addLog(logEntries, i, bar.date, 'EMA_SELL_PARTIAL',
               `EMA slope ${slope.toFixed(3)}% <= sellSlope ${params.sellSlope}%; will sell ${params.tradePct}% next open`);
