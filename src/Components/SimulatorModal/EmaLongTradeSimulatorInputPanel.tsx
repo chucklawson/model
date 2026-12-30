@@ -53,7 +53,7 @@ export default function EmaLongTradeSimulatorInputPanel({
   const [periodLow, setPeriodLow] = useState(10);
   const [periodHigh, setPeriodHigh] = useState(225);
   const [periodStep, setPeriodStep] = useState(1);
-  const [optimizePct, setOptimizePct] = useState(false);
+  const [optimizePct, setOptimizePct] = useState(true);
 
   const [tradePct, setTradePct] = useState(EMA_LONG_TRADE_DEFAULT_PARAMS.tradePct);
 
@@ -98,6 +98,7 @@ export default function EmaLongTradeSimulatorInputPanel({
       tradePct,
       initialShares: 0,
       initialPrice: 0,
+      fixedValue: holdingsMode ? 0 : (parseFloat(fixedValue) || 5000),
     };
   }
 
