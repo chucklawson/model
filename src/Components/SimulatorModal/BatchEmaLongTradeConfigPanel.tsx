@@ -44,11 +44,11 @@ export default function BatchEmaLongTradeConfigPanel({
   const [periodStep, setPeriodStep] = useState(1);
   const [showAdvanced, setShowAdvanced] = useState(false);
   const [useFixed, setUseFixed] = useState(false);
-  const [fixedValue, setFixedValue] = useState('10000');
+  const [fixedValue, setFixedValue] = useState('5000');
   const [dropBoxed, setDropBoxed] = useState(true);
 
   const [tradePct, setTradePct] = useState(EMA_LONG_TRADE_DEFAULT_PARAMS.tradePct);
-  const [optimizePct, setOptimizePct] = useState(false);
+  const [optimizePct, setOptimizePct] = useState(true);
 
   // Advanced
   const [atrPeriod, setAtrPeriod] = useState(EMA_LONG_TRADE_DEFAULT_PARAMS.atrPeriod);

@@ -50,6 +50,7 @@ export interface EmaLongTradeSimulatorParams {
   initialPrice: number;
   holdingsMode: boolean;
   tradePct: number;
+  fixedValue?: number;
 }
 
 export const EMA_LONG_TRADE_DEFAULT_PARAMS: Omit<EmaLongTradeSimulatorParams, 'ticker' | 'startDate' | 'endDate'> = {

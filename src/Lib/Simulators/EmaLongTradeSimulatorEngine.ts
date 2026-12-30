@@ -10,8 +10,9 @@ import type { EmaLongTradeSimulatorParams } from './EmaSimulatorTypes';
 
 const STARTING_EQUITY = 10_000;
 
-function computeShares(holdingsMode: boolean, equity: number, price: number, riskPerTrade: number, stopDist: number): number {
+function computeShares(holdingsMode: boolean, equity: number, price: number, riskPerTrade: number, stopDist: number, fixedValue = 0): number {
   if (holdingsMode) return Math.max(1, Math.floor(equity / price));
+  if (fixedValue > 0) return price > 0 ? Math.floor(fixedValue / price) : 0;
   return stopDist > 0 ? Math.floor(riskPerTrade / stopDist) : 0;
 }
 
@@ -84,12 +85,15 @@ export function runEmaLongTradeSimulation(
   const trades: TradeRecord[] = [];
   const equityCurve: { date: string; equity: number }[] = [];
 
+  const fixedValue = params.fixedValue ?? 0;
   const startingEquity =
     params.holdingsMode && params.initialShares > 0
       ? params.initialShares * params.initialPrice
       : params.holdingsMode
         ? 5000
-        : STARTING_EQUITY;
+        : fixedValue > 0
+          ? fixedValue
+          : STARTING_EQUITY;
   let equity = startingEquity;
 
   let state: EmaLTPhase = { phase: 'idle' };
@@ -129,7 +133,7 @@ export function runEmaLongTradeSimulation(
         const entryPrice = bar.open + params.slippage;
         const stopDist: number = params.stopAtrMult * atr;
         const stopPrice: number = entryPrice - stopDist;
-        const shares = computeShares(params.holdingsMode, equity, entryPrice, params.riskPerTrade, stopDist);
+        const shares = computeShares(params.holdingsMode, equity, entryPrice, params.riskPerTrade, stopDist, fixedValue);
 
         if (shares === 0) {
           addLog(logEntries, i, bar.date, 'SKIP_SHARES',

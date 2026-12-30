@@ -260,6 +260,7 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
           holdingsMode: isHoldingsMode,
           initialShares: tInitialShares,
           initialPrice: tInitialPrice,
+          fixedValue: fixedValuePerTicker ?? 0,
         };
 
         const optimizerResults = await runEmaLongTradeOptimizer(

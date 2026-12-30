@@ -415,48 +415,68 @@ For each ticker, the optimizer:
 
 ### Configuration
 
-| Field | Description |
-|-------|-------------|
-| **Portfolios** | Select one or more portfolios. All unique tickers across selected portfolios are processed. |
-| **Start / End Date** | Simulation date range. Defaults to 1 year ending today. |
-| **$ Risk Per Trade** | Position sizing parameter (same as single-ticker). |
-| **Slippage / Commission** | Cost parameters. |
-| **Buy ≥ / Sell ≤** | EMA slope thresholds. |
-| **Trade %** | Percentage sold on each exit signal. Only used when **Optimize Trade %** is unchecked. |
-| **Optimize Trade %** | When checked, sweeps Trade % 0–100 (step 5) for each period — 21× more tests per ticker. The best `(period, tradePct)` pair is selected. |
-| **Period Sweep (Low / High / Step)** | Defaults 10–225, step 1. |
-| **Position Basis** | **Current Holdings**: starts each ticker's simulation with its actual share count in position. **Fixed $ / Ticker**: allocates a fixed dollar amount per ticker (no holdings needed). |
-| **Exclude Boxed Positions** | (Current Holdings only) Reduces net shares by any offsetting short lots; excludes tickers with net ≤ 0 shares. |
+| Field | Default | Description |
+|-------|---------|-------------|
+| **Portfolios** | — | Select one or more portfolios. All unique tickers across selected portfolios are processed. |
+| **Start / End Date** | Last 12 months | Simulation date range. |
+| **$ Risk Per Trade** | $600 | Only used in Fixed $ / Ticker mode when **Optimize Trade %** is off — sizes the entry to risk this amount at the stop. Has no effect in Current Holdings mode or when Trade % is optimized (position is sized to the fixed value instead). |
+| **Slippage / Commission** | $0.01 / $1.00 | Cost parameters applied per fill. |
+| **Buy ≥ / Sell ≤** | 0.1 / −0.1 | EMA slope thresholds (% per bar, price-normalized). |
+| **Trade %** | 50 | Percentage of shares to sell on any exit signal. Only used when **Optimize Trade %** is unchecked. |
+| **Optimize Trade %** | On | When checked (default), sweeps Trade % 0–100 in steps of 5 for every period tested — 21× more combinations. The best `(period, tradePct)` pair is selected per ticker. |
+| **Period Sweep (Low / High / Step)** | 10–225, step 1 | Range of EMA periods to test. |
+| **Position Basis** | — | See below. |
+| **Exclude Boxed Positions** | On | (Current Holdings only) Nets long and short lots; excludes tickers with net ≤ 0 shares. |
 
-**Advanced settings:** ATR Period, Stop ATR Mult, Time Stop (bars).
+**Advanced settings:** ATR Period (14), Stop ATR Mult (2.0), Time Stop bars (365).
+
+#### Position Basis
+
+| Mode | Behavior |
+|------|----------|
+| **Current Holdings** | Each ticker's simulation starts with your actual share count already in position at the first bar's open — no BUY signal required to enter. Starting equity = shares × first open price. |
+| **Fixed $ / Ticker** | Each ticker's simulation starts with no shares. Starting equity is set to the fixed dollar amount (default **$5,000**). The first BUY signal buys as many shares as the fixed amount allows at the entry price (`floor(fixedValue / entryPrice)`). This is comparable across tickers regardless of share price. |
+
+In Fixed $ / Ticker mode, **$ Risk Per Trade has no effect** — position sizing is driven entirely by the fixed dollar amount.
 
 ### Results Table
 
+Every column header is **clickable to sort** the table. Click once to sort descending, click again to flip to ascending. A chevron icon (▲ / ▼) indicates the active sort column and direction. Non-completed rows (pending, running, error) always sort to the bottom regardless of direction.
+
 | Column | Description |
 |--------|-------------|
-| **Ticker** | Ticker symbol |
+| **Ticker** | Ticker symbol — sorts alphabetically |
 | **Shares** | Net shares held (hidden in Fixed $ mode) |
-| **Net Invested** | Your cost basis for the position, with percentage of total invested |
-| **Signal** | BUY / SELL / HOLD badge based on the final bar's EMA slope with the best-found period |
+| **Net Invested** | Cost basis (Current Holdings) or fixed dollar amount (Fixed $ mode), with % of total |
+| **Signal** | Current recommendation badge based on the final bar's EMA slope — see Signal Badges below |
 | **Best EMA** | EMA period that maximized `finalEquity − startingEquity` |
-| **Trade %** | Best Trade % found (only shown when Optimize Trade % was checked) |
+| **Trade %** | Best Trade % found — only shown when **Optimize Trade %** was checked for this run |
 | **Trades** | Number of partial-sell trades that executed |
 | **Win Rate** | Percentage of winning partial-sell trades |
 | **Avg P&L** | Average net P&L per trade |
 | **Total P&L** | `finalEquity − startingEquity` with percentage return |
 | **Max DD** | Maximum drawdown in dollars |
-| **Equity** | Final account equity |
+| **Equity** | Final account equity including unrealized position value |
 | **Ticker Ret** | Raw buy-and-hold return over the period for comparison |
+
+#### Signal Badges
+
+| Badge | Color | Condition |
+|-------|-------|-----------|
+| **BUY** | Green | EMA slope ≥ buySlope; flashes for the first 2 consecutive bars |
+| **SELL** | Amber | EMA slope ≤ sellSlope; flashes for the first 2 consecutive bars |
+| **HOLD** | Slate | Slope between thresholds |
+| **B&H** | Mint green | Best Trade % = 0 (buy-and-hold mode — the strategy never sells). Flashes if the underlying slope would have triggered a BUY signal. |
 
 ### Portfolio Summary
 
 The header shows:
-- **Portfolio Net P&L** — combined `finalEquity − startingEquity` across all tickers, with percentage
+- **Portfolio Net P&L** — combined `finalEquity − startingEquity` across all completed tickers, with percentage
 - **Buy & Hold** — combined raw buy-and-hold return for the same tickers and date range
 
 ### Export CSV
 
-The **Export CSV** button downloads a file containing the run metadata (date range, portfolios), portfolio-level totals, and one row per ticker. When **Optimize Trade %** was active, the Trade % column is included in the export.
+The **Export CSV** button downloads a file containing the run metadata (date range, portfolios), portfolio-level totals, and one row per ticker. The Signal column reflects the badge shown in the table (including "B&H" for zero-trade-percent tickers). When **Optimize Trade %** was active for the run, a Trade % column is included.
 
 ---
 
