@@ -24,8 +24,9 @@ export default function SimulatorSummary({ result, currentIndex, buySlope, sellS
   const visibleEquity = result.equityCurve.slice(0, currentIndex + 1);
   const summary: SimSummary = computeSummary(visibleTrades, visibleEquity, result.startingEquity);
 
-  const pnlColor = summary.totalNetPnl >= 0 ? 'text-green-400' : 'text-red-400';
   const equityNow = visibleEquity.at(-1)?.equity ?? result.startingEquity;
+  const totalPnl = equityNow - result.startingEquity;
+  const pnlColor = totalPnl >= 0 ? 'text-green-400' : 'text-red-400';
 
   const startClose = result.bars[0]?.close ?? 0;
   const currentClose = result.bars[currentIndex]?.close ?? startClose;
@@ -63,7 +64,7 @@ export default function SimulatorSummary({ result, currentIndex, buySlope, sellS
         value={summary.tradeCount > 0 ? `$${summary.avgNetPnl.toFixed(0)}` : '—'}
         color={summary.avgNetPnl >= 0 ? 'text-green-400' : 'text-red-400'} />
       <Stat label="Total P&L"
-        value={`${summary.totalNetPnl >= 0 ? '+' : ''}$${summary.totalNetPnl.toFixed(0)} (${summary.totalNetPnl >= 0 ? '+' : ''}${(summary.totalNetPnl / result.startingEquity * 100).toFixed(1)}%)`}
+        value={`${totalPnl >= 0 ? '+' : ''}$${totalPnl.toFixed(0)} (${totalPnl >= 0 ? '+' : ''}${(totalPnl / result.startingEquity * 100).toFixed(1)}%)`}
         color={pnlColor} />
       <Stat label="Max Drawdown"
         value={summary.maxDrawdown > 0

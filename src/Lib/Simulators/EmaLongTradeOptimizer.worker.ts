@@ -35,7 +35,8 @@ self.onmessage = (e: MessageEvent<WorkerInput>) => {
     const indicators: Map<string, BarIndicators> = computeEmaIndicators(warmupAndDisplay, displayRange, params);
     if (indicators.size === 0) return { params, totalNetPnl: 0, tradeCount: 0 };
     const result = runEmaLongTradeSimulation(adjBars, indicators, dividends, params);
-    const totalNetPnl = result.trades.reduce((s, t) => s + t.netPnl, 0);
+    // Use finalEquity - startingEquity so unrealized position value at EOT is included in ranking
+    const totalNetPnl = result.finalEquity - result.startingEquity;
     return { params, totalNetPnl, tradeCount: result.trades.length };
   });
 

@@ -196,7 +196,7 @@ export function runEmaLongTradeSimulation(
             pendingDividend = 0;
             state = { phase: 'idle' };
           }
-          equityCurve.push({ date: bar.date, equity });
+          equityCurve.push({ date: bar.date, equity: state.phase === 'openLong' ? equity + (bar.close - pos.avgEntryPrice) * pos.shares : equity });
           pos.barsHeld += 1;
           continue;
         }
@@ -223,7 +223,7 @@ export function runEmaLongTradeSimulation(
           pendingDividend -= partialDividend;
           pos.pendingExit = null;
         }
-        equityCurve.push({ date: bar.date, equity });
+        equityCurve.push({ date: bar.date, equity: equity + (bar.close - pos.avgEntryPrice) * pos.shares });
         pos.barsHeld += 1;
         continue;
       }
@@ -245,7 +245,7 @@ export function runEmaLongTradeSimulation(
             `Reinvest: insufficient cashBuffer for even 1 share at ${buyPrice.toFixed(2)}`);
         }
         pos.pendingExit = null;
-        equityCurve.push({ date: bar.date, equity });
+        equityCurve.push({ date: bar.date, equity: equity + (bar.close - pos.avgEntryPrice) * pos.shares });
         pos.barsHeld += 1;
         continue;
       }
@@ -272,7 +272,7 @@ export function runEmaLongTradeSimulation(
           pendingDividend = 0;
           state = { phase: 'idle' };
         }
-        equityCurve.push({ date: bar.date, equity });
+        equityCurve.push({ date: bar.date, equity: state.phase === 'openLong' ? equity + (bar.close - pos.avgEntryPrice) * pos.shares : equity });
         pos.barsHeld += 1;
         continue;
       }
@@ -312,7 +312,7 @@ export function runEmaLongTradeSimulation(
         }
       }
 
-      equityCurve.push({ date: bar.date, equity });
+      equityCurve.push({ date: bar.date, equity: equity + (bar.close - pos.avgEntryPrice) * pos.shares });
       pos.barsHeld += 1;
       continue;
     }

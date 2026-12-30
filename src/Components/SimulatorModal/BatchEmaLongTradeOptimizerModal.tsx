@@ -326,7 +326,7 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
             tradeCount: summary.tradeCount,
             winRate: summary.winRate,
             avgPnl: summary.avgNetPnl,
-            totalNetPnl: summary.totalNetPnl,
+            totalNetPnl: simResult.finalEquity - simResult.startingEquity,
             maxDrawdown: summary.maxDrawdown,
             finalEquity: simResult.finalEquity,
             tickerReturn,
