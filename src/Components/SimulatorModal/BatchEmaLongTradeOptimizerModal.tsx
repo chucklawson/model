@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from 'react';
-import { X, Download } from 'lucide-react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
+import { X, Download, ChevronUp, ChevronDown } from 'lucide-react';
 import { generateClient } from 'aws-amplify/data';
 import type { Schema } from '../../../amplify/data/resource';
 import type { EmaLongTradeSimulatorParams } from '../../Lib/Simulators/EmaSimulatorTypes';
@@ -38,6 +38,18 @@ interface TickerResult {
   errorMsg?: string;
 }
 
+type SortCol =
+  | 'ticker' | 'shares' | 'netInvested' | 'signal'
+  | 'bestPeriod' | 'bestTradePct' | 'tradeCount' | 'winRate'
+  | 'avgPnl' | 'totalNetPnl' | 'maxDrawdown' | 'finalEquity' | 'tickerReturn';
+
+function SortIcon({ active, dir }: { active: boolean; dir: 'asc' | 'desc' }) {
+  if (!active) return <span className="inline-block w-3" />;
+  return dir === 'desc'
+    ? <ChevronDown size={12} className="inline-block text-cyan-400" />
+    : <ChevronUp size={12} className="inline-block text-cyan-400" />;
+}
+
 function warmupStartDate(startDate: string): string {
   const d = new Date(startDate);
   d.setDate(d.getDate() - 210);
@@ -61,6 +73,8 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
   const [isFixedMode, setIsFixedMode] = useState(false);
   const [optimizePctActive, setOptimizePctActive] = useState(false);
   const [lastRunParams, setLastRunParams] = useState<{ startDate: string; endDate: string; portfolios: string[] } | null>(null);
+  const [sortCol, setSortCol] = useState<SortCol | null>(null);
+  const [sortDir, setSortDir] = useState<'asc' | 'desc'>('desc');
 
   useEffect(() => {
     if (isSnapshotMode) {
@@ -356,6 +370,46 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
     setRunning(false);
   }, [lots, selectedPortfolios]);
 
+  function handleSort(col: SortCol) {
+    if (sortCol === col) {
+      setSortDir(d => d === 'desc' ? 'asc' : 'desc');
+    } else {
+      setSortCol(col);
+      setSortDir('desc');
+    }
+  }
+
+  const sortedResults = useMemo(() => {
+    if (!sortCol) return results;
+    return [...results].sort((a, b) => {
+      const aDone = a.status === 'done';
+      const bDone = b.status === 'done';
+      if (aDone !== bDone) return aDone ? -1 : 1;
+      if (!aDone) return 0;
+      let cmp = 0;
+      switch (sortCol) {
+        case 'ticker': cmp = a.ticker.localeCompare(b.ticker); break;
+        case 'shares': cmp = a.shares - b.shares; break;
+        case 'netInvested': cmp = a.netInvested - b.netInvested; break;
+        case 'signal': {
+          const rank: Record<string, number> = { buy: 3, hold: 2, sell: 1 };
+          cmp = (rank[a.recommendation ?? ''] ?? 0) - (rank[b.recommendation ?? ''] ?? 0);
+          break;
+        }
+        case 'bestPeriod': cmp = (a.bestPeriod ?? 0) - (b.bestPeriod ?? 0); break;
+        case 'bestTradePct': cmp = (a.bestTradePct ?? 0) - (b.bestTradePct ?? 0); break;
+        case 'tradeCount': cmp = a.tradeCount - b.tradeCount; break;
+        case 'winRate': cmp = a.winRate - b.winRate; break;
+        case 'avgPnl': cmp = a.avgPnl - b.avgPnl; break;
+        case 'totalNetPnl': cmp = a.totalNetPnl - b.totalNetPnl; break;
+        case 'maxDrawdown': cmp = a.maxDrawdown - b.maxDrawdown; break;
+        case 'finalEquity': cmp = a.finalEquity - b.finalEquity; break;
+        case 'tickerReturn': cmp = (a.tickerReturn ?? -Infinity) - (b.tickerReturn ?? -Infinity); break;
+      }
+      return sortDir === 'asc' ? cmp : -cmp;
+    });
+  }, [results, sortCol, sortDir]);
+
   const doneResults = results.filter(r => r.status === 'done');
   const doneCount = doneResults.length;
   const totalNetPnlAll = doneResults.reduce((s, r) => s + r.totalNetPnl, 0);
@@ -530,23 +584,32 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
                 <table className="w-full text-xs text-left">
                   <thead>
                     <tr className="text-slate-400 border-b border-slate-700 bg-slate-800/80">
-                      <th className="px-3 py-2 font-semibold">Ticker</th>
-                      {!isFixedMode && <th className="px-3 py-2 font-semibold text-right">Shares</th>}
-                      <th className="px-3 py-2 font-semibold text-right">Net Invested</th>
-                      <th className="px-3 py-2 font-semibold">Signal</th>
-                      <th className="px-3 py-2 font-semibold text-right">Best EMA</th>
-                      {optimizePctActive && <th className="px-3 py-2 font-semibold text-right">Trade %</th>}
-                      <th className="px-3 py-2 font-semibold text-right">Trades</th>
-                      <th className="px-3 py-2 font-semibold text-right">Win Rate</th>
-                      <th className="px-3 py-2 font-semibold text-right">Avg P&amp;L</th>
-                      <th className="px-3 py-2 font-semibold text-right">Total P&amp;L</th>
-                      <th className="px-3 py-2 font-semibold text-right">Max DD</th>
-                      <th className="px-3 py-2 font-semibold text-right">Equity</th>
-                      <th className="px-3 py-2 font-semibold text-right">Ticker Ret</th>
+                      {(['ticker', 'shares', 'netInvested', 'signal', 'bestPeriod', ...(optimizePctActive ? ['bestTradePct'] : []), 'tradeCount', 'winRate', 'avgPnl', 'totalNetPnl', 'maxDrawdown', 'finalEquity', 'tickerReturn'] as SortCol[]).filter(c => c !== 'shares' || !isFixedMode).map(col => {
+                        const labels: Record<SortCol, string> = {
+                          ticker: 'Ticker', shares: 'Shares', netInvested: 'Net Invested',
+                          signal: 'Signal', bestPeriod: 'Best EMA', bestTradePct: 'Trade %',
+                          tradeCount: 'Trades', winRate: 'Win Rate', avgPnl: 'Avg P&L',
+                          totalNetPnl: 'Total P&L', maxDrawdown: 'Max DD',
+                          finalEquity: 'Equity', tickerReturn: 'Ticker Ret',
+                        };
+                        const leftAlign = col === 'ticker' || col === 'signal';
+                        return (
+                          <th
+                            key={col}
+                            onClick={() => handleSort(col)}
+                            className={`px-3 py-2 font-semibold cursor-pointer select-none hover:text-slate-200 transition-colors whitespace-nowrap ${leftAlign ? '' : 'text-right'}`}
+                          >
+                            <span className={`inline-flex items-center gap-0.5 ${leftAlign ? '' : 'justify-end w-full'}`}>
+                              {labels[col]}
+                              <SortIcon active={sortCol === col} dir={sortDir} />
+                            </span>
+                          </th>
+                        );
+                      })}
                     </tr>
                   </thead>
                   <tbody>
-                    {results.map((r, i) => (
+                    {sortedResults.map((r, i) => (
                       <tr
                         key={r.ticker}
                         className={`border-b border-slate-700/50 ${i % 2 === 0 ? 'bg-slate-800' : 'bg-slate-800/60'}`}
