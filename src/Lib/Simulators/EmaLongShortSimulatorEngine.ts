@@ -290,12 +290,12 @@ export function runEmaLongShortSimulation(
 
       // Priority 2: pending flip or time stop
       if (pos.pendingExit === 'flip_to_short') {
-        if (params.shortPct === 0) {
+        if ((params.shortPct ?? 100) === 0) {
           // Long-only mode: discard the flip signal
           pos.pendingExit = null;
           pos.flipAtr = null;
           // fall through to detection section below
-        } else if (params.shortPct === 100) {
+        } else if ((params.shortPct ?? 100) === 100) {
           // Full flip: existing behavior
           const closePrice = bar.open - params.slippage;
           const trade = closeLong(pos, bar, i, closePrice, 'target', pendingDividend, params, tradeId++);
@@ -333,7 +333,7 @@ export function runEmaLongShortSimulation(
           continue;
         } else {
           // Partial box: sell shortPct% of longs, go short with proceeds
-          const sharesToSell = Math.floor(pos.shares * params.shortPct / 100);
+          const sharesToSell = Math.floor(pos.shares * (params.shortPct ?? 100) / 100);
 
           if (sharesToSell === 0) {
             pos.pendingExit = null;
@@ -814,7 +814,7 @@ export function runEmaLongShortSimulation(
           addLog(logEntries, i, bar.date, 'EMA_BUY',
             `EMA slope ${slope.toFixed(3)}% >= buySlope ${params.buySlope}%; pending long entry next bar`);
           state = { phase: 'pendingEntry_long', atr };
-        } else if (params.shortPct !== 0 && slope !== null && slope <= params.sellSlope) {
+        } else if ((params.shortPct ?? 100) !== 0 && slope !== null && slope <= params.sellSlope) {
           addLog(logEntries, i, bar.date, 'EMA_SHORT',
             `EMA slope ${slope.toFixed(3)}% <= sellSlope ${params.sellSlope}%; pending short entry next bar`);
           state = { phase: 'pendingEntry_short', atr };

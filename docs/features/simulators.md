@@ -20,6 +20,8 @@ Click the **Engines** tab in the top navigation bar (immediately after Portfolio
 | **Batch EMA Long Optimizer** | Multi-ticker optimizer | Run the EMA Long period optimizer across all tickers in selected portfolios |
 | **Batch EMA Short Optimizer** | Multi-ticker optimizer | Run the EMA Short period optimizer across all tickers in selected portfolios |
 | **Batch EMA Long/Short Optimizer** | Multi-ticker optimizer | Run the EMA Long/Short period optimizer across all tickers in selected portfolios |
+| **EMA Long/Trade Optimizer** | Single-ticker optimizer | Long-only strategy: sell a configurable percentage on SELL/stop signals; reinvest proceeds on the next BUY signal |
+| **Batch EMA Long/Trade Optimizer** | Multi-ticker optimizer | Run the EMA Long/Trade optimizer across all tickers in selected portfolios |
 | **Deep Regression** | Single-ticker simulator | Walk-forward EMA optimization — no look-ahead bias |
 | **Batch Deep Regression** | Multi-ticker optimizer | Run walk-forward EMA optimization across all tickers in selected portfolios |
 
@@ -291,6 +293,170 @@ This simulator keeps you always in a position — either long or short. It enter
 | **HOLD** | When slope is between thresholds, any open position is held; no new entry from idle |
 
 The BUY / SELL / HOLD badge on the results bar reflects the current EMA slope relative to both thresholds.
+
+---
+
+## EMA Long/Trade Optimizer
+
+The EMA Long/Trade Optimizer is a **long-only** strategy that never goes short. Instead of exiting fully on a SELL signal, it trims a configurable percentage of the position and holds the proceeds in a cash buffer. When the EMA slope recovers to a BUY signal, those proceeds are reinvested — adding shares back and blending into the existing cost basis. This lets you stay invested in a position while still managing exposure during weak trend periods.
+
+**Core idea:** The position is always long. The only question is *how much* of it is deployed at any given time. `Trade %` controls the size of each trim and each reinvestment. Setting Trade % to 0 is equivalent to pure buy-and-hold — no signals ever cause a sell.
+
+---
+
+### EMA Long/Trade — Strategy Rules Summary
+
+| Rule | Detail |
+|------|--------|
+| **Entry signal** | EMA slope ≥ buySlope; buy at next bar's open + slippage |
+| **SELL signal** | EMA slope ≤ sellSlope; sell `tradePct`% of shares at next open |
+| **Reinvest signal** | EMA slope ≥ buySlope with cash in buffer; buy max shares from buffer at next open |
+| **Stop loss** | Triggered when bar's low ≤ stopPrice (or open gaps below): sell `tradePct`% of remaining shares; reset stop at current ATR distance; **stay in position** |
+| **Time stop** | `barsHeld ≥ timeStopBars`: sell `tradePct`% at next open; reset bar counter; **stay in position** |
+| **Trade % = 0** | All exit signals and stops are disabled; pure buy-and-hold mode |
+| **End of test** | Position is **not** sold; unrealized P&L is recorded and included in final equity |
+| **Dividends** | Always received as income (always holding longs) |
+
+The stop and time stop **trim** the position rather than close it. After a trim, the stop price is recalculated from the current ATR. After a time stop, `barsHeld` resets to 0 and the position continues to be held.
+
+---
+
+### EMA Long/Trade — Inputs Panel
+
+#### Basic Parameters
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| **Ticker** | — | Stock ticker symbol (e.g. AAPL). Case-insensitive. |
+| **Start Date** | 2 years ago | First bar to include. ~210 days of warm-up data is auto-fetched before this date. |
+| **End Date** | Today | Last bar to simulate. |
+| **$ Risk Per Trade** | $600 | Dollar risk used to size the initial entry: `shares = floor(riskPerTrade / stopDistance)`. |
+| **Slippage ($)** | $0.01 | Added to buys and subtracted from sells per share. |
+| **Commission ($)** | $1.00 | Flat per-trade commission at both entry and exit ($2 round trip). |
+
+#### EMA Signal Parameters
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| **EMA Signal Period** | 10 | Lookback period for the Exponential Moving Average. |
+| **Buy ≥** | 0.1 | EMA slope threshold to enter or reinvest. Units are % change per bar (price-normalized). |
+| **Sell ≤** | −0.1 | EMA slope threshold to trim the position. |
+
+Slope is computed as `(EMA[today] − EMA[yesterday]) / EMA[yesterday] × 100` — a price-normalized percentage.
+
+#### Trade %
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| **Trade %** | 50 | Percentage of current shares to sell on any exit signal. Also the percentage of reinvestable cash used on a BUY reinvest. Set to 0 to disable all exits (buy-and-hold). |
+
+#### Advanced Parameters
+
+| Field | Default | Description |
+|-------|---------|-------------|
+| **ATR Period** | 14 | Lookback period for ATR (used to place and reset the stop price). |
+| **Stop ATR Mult** | 2.0 | Multiplier applied to ATR to set the stop distance below the last fill price. |
+| **Time Stop (bars)** | 365 | Maximum bars to hold without a trim before triggering a time-stop sell of `tradePct`%. |
+
+---
+
+### EMA Long/Trade — Period Optimizer
+
+The **Optimize Period** button sweeps EMA periods from Low to High (default 10–225, step 1) with the current parameters and ranks them by final equity (realized P&L + unrealized position value at end of test).
+
+**Optimize Trade %** checkbox — when checked, the optimizer also sweeps Trade % from 0 to 100 in steps of 5 for every period tested (21 values per period × the period range = up to 21× more tests). The best `(period, tradePct)` combination is selected automatically.
+
+After optimization:
+- The best EMA period is applied to the **EMA Signal Period** field
+- If **Optimize Trade %** was checked, the best Trade % is applied to the **Trade %** field
+- A new simulation runs immediately with the optimal parameters
+- Results are shown in a ranked table; click **Apply** on any row to switch to that combination
+
+---
+
+### EMA Long/Trade — Position Basis
+
+When **Current Holdings** is selected, the simulation starts with your actual share count already in position at the first bar's open price — no BUY signal is needed to enter. This models what would happen to your existing position under the strategy's rules going forward.
+
+When **Fixed $ / Ticker** is selected, the simulation starts with no position and enters on the first BUY signal, using the fixed dollar amount to size the initial entry.
+
+---
+
+### EMA Long/Trade — Summary Statistics
+
+The stats bar shows:
+
+| Stat | Description |
+|------|-------------|
+| **Trades** | Number of partial-sell trades that executed (each trim = one trade) |
+| **Win Rate** | Percentage of partial-sell trades with positive net P&L |
+| **Avg P&L** | Average net P&L per partial-sell trade |
+| **Total P&L** | `finalEquity − startingEquity` — includes unrealized position value at the current bar |
+| **Max Drawdown** | Largest peak-to-trough decline in the equity curve |
+| **Equity** | Current account value including unrealized position value |
+| **Ticker Return** | Raw buy-and-hold return over the same period for reference |
+
+**Note:** Total P&L reflects the full position value including unrealized gains, not just closed trade P&L. Because the position is never fully sold at end of test, this is the most meaningful performance measure.
+
+---
+
+## Batch EMA Long/Trade Optimizer
+
+Runs the EMA Long/Trade optimizer across every ticker in one or more of your portfolios simultaneously, finding the best EMA period (and optionally the best Trade %) per ticker.
+
+### How It Works
+
+For each ticker, the optimizer:
+1. Fetches ~210 days of warm-up data before the start date
+2. Sweeps EMA periods (and optionally Trade % 0–100 in steps of 5) using parallel web workers
+3. Selects the best-performing `(period, tradePct)` combination by `finalEquity − startingEquity`
+4. Runs a full simulation with that best combination
+5. Computes the current BUY / SELL / HOLD signal from the final bar's EMA slope
+
+### Configuration
+
+| Field | Description |
+|-------|-------------|
+| **Portfolios** | Select one or more portfolios. All unique tickers across selected portfolios are processed. |
+| **Start / End Date** | Simulation date range. Defaults to 1 year ending today. |
+| **$ Risk Per Trade** | Position sizing parameter (same as single-ticker). |
+| **Slippage / Commission** | Cost parameters. |
+| **Buy ≥ / Sell ≤** | EMA slope thresholds. |
+| **Trade %** | Percentage sold on each exit signal. Only used when **Optimize Trade %** is unchecked. |
+| **Optimize Trade %** | When checked, sweeps Trade % 0–100 (step 5) for each period — 21× more tests per ticker. The best `(period, tradePct)` pair is selected. |
+| **Period Sweep (Low / High / Step)** | Defaults 10–225, step 1. |
+| **Position Basis** | **Current Holdings**: starts each ticker's simulation with its actual share count in position. **Fixed $ / Ticker**: allocates a fixed dollar amount per ticker (no holdings needed). |
+| **Exclude Boxed Positions** | (Current Holdings only) Reduces net shares by any offsetting short lots; excludes tickers with net ≤ 0 shares. |
+
+**Advanced settings:** ATR Period, Stop ATR Mult, Time Stop (bars).
+
+### Results Table
+
+| Column | Description |
+|--------|-------------|
+| **Ticker** | Ticker symbol |
+| **Shares** | Net shares held (hidden in Fixed $ mode) |
+| **Net Invested** | Your cost basis for the position, with percentage of total invested |
+| **Signal** | BUY / SELL / HOLD badge based on the final bar's EMA slope with the best-found period |
+| **Best EMA** | EMA period that maximized `finalEquity − startingEquity` |
+| **Trade %** | Best Trade % found (only shown when Optimize Trade % was checked) |
+| **Trades** | Number of partial-sell trades that executed |
+| **Win Rate** | Percentage of winning partial-sell trades |
+| **Avg P&L** | Average net P&L per trade |
+| **Total P&L** | `finalEquity − startingEquity` with percentage return |
+| **Max DD** | Maximum drawdown in dollars |
+| **Equity** | Final account equity |
+| **Ticker Ret** | Raw buy-and-hold return over the period for comparison |
+
+### Portfolio Summary
+
+The header shows:
+- **Portfolio Net P&L** — combined `finalEquity − startingEquity` across all tickers, with percentage
+- **Buy & Hold** — combined raw buy-and-hold return for the same tickers and date range
+
+### Export CSV
+
+The **Export CSV** button downloads a file containing the run metadata (date range, portfolios), portfolio-level totals, and one row per ticker. When **Optimize Trade %** was active, the Trade % column is included in the export.
 
 ---
 
@@ -877,9 +1043,9 @@ The stats bar shows running totals up to the current bar. All calculations inclu
 | **Trades** | Number of fully completed trades (both entry and exit visible at current bar). |
 | **Win Rate** | Percentage of completed trades that closed with positive net P&L. |
 | **Avg P&L** | Average net P&L per completed trade after all costs. |
-| **Total P&L** | Sum of all net P&L values for completed trades. |
+| **Total P&L** | `currentEquity − startingEquity` — includes unrealized position value at the current bar in addition to closed-trade P&L. |
 | **Max Drawdown** | Largest peak-to-trough decline in the equity curve, shown in dollars and as a percentage of the peak value. |
-| **Equity** | Current account value. Starts at **$10,000** and changes only when trades close. Bars with no trade activity show no change. |
+| **Equity** | Current account value. Includes unrealized position value at the current bar. |
 
 ---
 

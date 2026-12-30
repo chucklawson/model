@@ -25,6 +25,10 @@ const EVENT_COLOR: Record<LogEvent, string> = {
   EMA_COVER: 'text-cyan-400',
   EMA_FLIP_SHORT: 'text-red-400',
   EMA_FLIP_LONG: 'text-green-400',
+  EMA_PARTIAL_SHORT: 'text-orange-400',
+  EMA_COVER_PARTIAL: 'text-cyan-400',
+  EMA_SELL_PARTIAL: 'text-amber-400',
+  EMA_REINVEST: 'text-green-400',
 };
 
 export default function SimulatorDecisionLog({ log, currentIndex }: Props) {

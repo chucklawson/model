@@ -10,6 +10,7 @@ const REASON_LABEL: Record<TradeRecord['exitReason'], string> = {
   target: 'Target',
   time_stop: 'Time',
   end_of_test: 'EOT',
+  partial_sell: 'Partial',
 };
 
 export default function SimulatorTradeTable({ trades, currentIndex }: Props) {
