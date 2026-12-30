@@ -10,6 +10,7 @@ import BatchEmaLongOptimizerModal from '../../Components/SimulatorModal/BatchEma
 import BatchEmaShortOptimizerModal from '../../Components/SimulatorModal/BatchEmaShortOptimizerModal';
 import BatchEmaLongShortOptimizerModal from '../../Components/SimulatorModal/BatchEmaLongShortOptimizerModal';
 import BatchEmaLongTradeOptimizerModal from '../../Components/SimulatorModal/BatchEmaLongTradeOptimizerModal';
+import EmaLongTradeSimulatorModal from '../../Components/SimulatorModal/EmaLongTradeSimulatorModal';
 import DeepRegressionModal from '../../Components/SimulatorModal/DeepRegressionModal';
 import BatchDeepRegressionModal from '../../Components/SimulatorModal/BatchDeepRegressionModal';
 import BuyAndHoldModal from '../../Components/SimulatorModal/BuyAndHoldModal';
@@ -25,6 +26,7 @@ function Simulators() {
   const [showBatchEmaShort, setShowBatchEmaShort] = useState(false);
   const [showBatchEmaLongShort, setShowBatchEmaLongShort] = useState(false);
   const [showBatchEmaLongTrade, setShowBatchEmaLongTrade] = useState(false);
+  const [showEmaLongTrade, setShowEmaLongTrade] = useState(false);
   const [showDeepRegression, setShowDeepRegression] = useState(false);
   const [showBatchDeepRegression, setShowBatchDeepRegression] = useState(false);
   const [showBuyAndHold, setShowBuyAndHold] = useState(false);
@@ -285,14 +287,48 @@ function Simulators() {
           </button>
         </div>
 
+        <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-teal-500">
+          <div className="flex items-start gap-4 mb-4">
+            <div className="bg-teal-100 p-3 rounded-lg">
+              <Activity className="text-teal-600" size={24} />
+            </div>
+            <div>
+              <h3 className="text-xl font-bold text-slate-800">EMA Long/Trade Optimizer</h3>
+              <span className="text-xs text-teal-600 font-semibold">STRATEGY TOOL</span>
+            </div>
+          </div>
+
+          <p className="text-slate-600 mb-4 text-sm leading-relaxed">
+            Single-ticker Long/Trade simulator: sell a portion on SELL signal, reinvest proceeds
+            on BUY signal. Finds the optimal EMA period then plays back bar by bar.
+          </p>
+
+          <ul className="text-xs text-slate-500 mb-6 space-y-1">
+            <li>• Optimize EMA period for a single ticker</li>
+            <li>• Sells configurable % on SELL, reinvests on BUY</li>
+            <li>• Never goes short — always holds a long position</li>
+            <li>• Play / pause / step playback with speed control</li>
+          </ul>
+
+          <button
+            onClick={() => setShowEmaLongTrade(true)}
+            className="w-full px-6 py-3 bg-gradient-to-r from-teal-600 to-cyan-600 text-white
+                       rounded-lg font-bold hover:from-teal-700 hover:to-cyan-700
+                       transition-all shadow-md hover:shadow-lg flex items-center justify-center gap-2"
+          >
+            <Activity size={20} />
+            Launch Simulator
+          </button>
+        </div>
+
         <div className="bg-white rounded-xl shadow-lg hover:shadow-2xl transition-all p-6 border-2 border-transparent hover:border-cyan-500">
           <div className="flex items-start gap-4 mb-4">
             <div className="bg-cyan-100 p-3 rounded-lg">
               <Activity className="text-cyan-600" size={24} />
             </div>
             <div>
-              <h3 className="text-xl font-bold text-slate-800">EMA Long/Trade Optimizer</h3>
-              <span className="text-xs text-cyan-600 font-semibold">STRATEGY TOOL</span>
+              <h3 className="text-xl font-bold text-slate-800">Batch EMA Long/Trade Optimizer</h3>
+              <span className="text-xs text-cyan-600 font-semibold">PORTFOLIO TOOL</span>
             </div>
           </div>
 
@@ -521,6 +557,9 @@ function Simulators() {
       )}
       {showBatchEmaLongTrade && (
         <BatchEmaLongTradeOptimizerModal onClose={() => setShowBatchEmaLongTrade(false)} />
+      )}
+      {showEmaLongTrade && (
+        <EmaLongTradeSimulatorModal onClose={() => setShowEmaLongTrade(false)} />
       )}
       {showDeepRegression && (
         <DeepRegressionModal onClose={() => setShowDeepRegression(false)} />
