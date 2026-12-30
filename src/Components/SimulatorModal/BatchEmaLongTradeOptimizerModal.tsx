@@ -372,11 +372,12 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
   }, [lots, selectedPortfolios]);
 
   function handleSort(col: SortCol) {
+    const textCols: SortCol[] = ['ticker', 'signal'];
     if (sortCol === col) {
       setSortDir(d => d === 'desc' ? 'asc' : 'desc');
     } else {
       setSortCol(col);
-      setSortDir('desc');
+      setSortDir(textCols.includes(col) ? 'asc' : 'desc');
     }
   }
 
@@ -389,12 +390,16 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
       if (!aDone) return 0;
       let cmp = 0;
       switch (sortCol) {
-        case 'ticker': cmp = a.ticker.localeCompare(b.ticker); break;
+        case 'ticker': cmp = a.ticker < b.ticker ? -1 : a.ticker > b.ticker ? 1 : 0; break;
         case 'shares': cmp = a.shares - b.shares; break;
         case 'netInvested': cmp = a.netInvested - b.netInvested; break;
         case 'signal': {
-          const rank: Record<string, number> = { buy: 3, hold: 2, sell: 1 };
-          cmp = (rank[a.recommendation ?? ''] ?? 0) - (rank[b.recommendation ?? ''] ?? 0);
+          const badgeRank = (r: TickerResult): number => {
+            if (r.bestTradePct === 0) return 3;
+            const rank: Record<string, number> = { buy: 4, hold: 2, sell: 1 };
+            return rank[r.recommendation ?? ''] ?? 0;
+          };
+          cmp = badgeRank(a) - badgeRank(b);
           break;
         }
         case 'bestPeriod': cmp = (a.bestPeriod ?? 0) - (b.bestPeriod ?? 0); break;
