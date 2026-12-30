@@ -462,7 +462,8 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
         'Max Drawdown', 'Final Equity', 'Ticker Return %',
       ),
       ...doneResults.map(r => {
-        const signal = r.recommendation === 'buy' ? 'BUY'
+        const signal = r.bestTradePct === 0 ? 'B&H'
+          : r.recommendation === 'buy' ? 'BUY'
           : r.recommendation === 'sell' ? 'SELL'
           : r.recommendation === 'hold' ? 'HOLD' : '';
         const niPct = totalNetInvested > 0 ? (r.netInvested / totalNetInvested * 100).toFixed(1) + '%' : '';
@@ -634,10 +635,11 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
                           {r.status === 'running' && <span className="text-cyan-400 animate-pulse text-xs">running…</span>}
                           {r.status === 'pending' && <span className="text-slate-500 text-xs">pending</span>}
                           {r.status === 'error' && <span className="text-red-400 text-xs italic" title={r.errorMsg}>{errorLabel(r.errorMsg)}</span>}
-                          {r.status === 'done' && r.recommendation === 'buy' && <span className={`px-2 py-0.5 rounded-full text-xs font-bold bg-green-600 text-white${r.recommendationFlash ? ' animate-pulse' : ''}`}>BUY</span>}
-                          {r.status === 'done' && r.recommendation === 'sell' && <span className={`px-2 py-0.5 rounded-full text-xs font-bold bg-amber-600 text-white${r.recommendationFlash ? ' animate-pulse' : ''}`}>SELL</span>}
-                          {r.status === 'done' && r.recommendation === 'hold' && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-600 text-white">HOLD</span>}
-                          {r.status === 'done' && r.recommendation === null && <span className="text-slate-500">—</span>}
+                          {r.status === 'done' && r.bestTradePct === 0 && <span className={`px-2 py-0.5 rounded-full text-xs font-bold${r.recommendation === 'buy' && r.recommendationFlash ? ' animate-pulse' : ''}`} style={{ backgroundColor: '#ADEDC2', color: '#1e293b' }}>B&amp;H</span>}
+                          {r.status === 'done' && r.bestTradePct !== 0 && r.recommendation === 'buy' && <span className={`px-2 py-0.5 rounded-full text-xs font-bold bg-green-600 text-white${r.recommendationFlash ? ' animate-pulse' : ''}`}>BUY</span>}
+                          {r.status === 'done' && r.bestTradePct !== 0 && r.recommendation === 'sell' && <span className={`px-2 py-0.5 rounded-full text-xs font-bold bg-amber-600 text-white${r.recommendationFlash ? ' animate-pulse' : ''}`}>SELL</span>}
+                          {r.status === 'done' && r.bestTradePct !== 0 && r.recommendation === 'hold' && <span className="px-2 py-0.5 rounded-full text-xs font-bold bg-slate-600 text-white">HOLD</span>}
+                          {r.status === 'done' && r.bestTradePct !== 0 && r.recommendation === null && <span className="text-slate-500">—</span>}
                         </td>
                         <td className="px-3 py-2 text-right font-mono text-cyan-300">
                           {r.status === 'done' ? <span className="font-bold">{r.bestPeriod}</span> : '—'}
