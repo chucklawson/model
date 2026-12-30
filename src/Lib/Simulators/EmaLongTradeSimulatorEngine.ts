@@ -163,33 +163,43 @@ export function runEmaLongTradeSimulation(
         pendingDividend -= pos.shares * divPerShare;
       }
 
-      // Priority 1: stop loss
-      let exitPrice: number | null = null;
-      let exitReason: TradeRecord['exitReason'] | null = null;
-      let exitEvent: LogEvent = 'STOP';
+      // Priority 1: stop loss (disabled when tradePct === 0)
+      if (params.tradePct > 0) {
+        let stopFillPrice: number | null = null;
+        let stopEvent: LogEvent = 'STOP';
 
-      if (bar.open <= pos.stopPrice) {
-        exitPrice = bar.open - params.slippage;
-        exitReason = 'stop';
-        exitEvent = 'STOP_GAP';
-        addLog(logEntries, i, bar.date, exitEvent,
-          `Gap open ${bar.open.toFixed(2)} <= stop ${pos.stopPrice.toFixed(2)}; fill ${exitPrice.toFixed(2)}`);
-      } else if (bar.low <= pos.stopPrice) {
-        exitPrice = pos.stopPrice - params.slippage;
-        exitReason = 'stop';
-        exitEvent = 'STOP';
-        addLog(logEntries, i, bar.date, exitEvent,
-          `Low ${bar.low.toFixed(2)} <= stop ${pos.stopPrice.toFixed(2)}; fill ${exitPrice.toFixed(2)}`);
-      }
+        if (bar.open <= pos.stopPrice) {
+          stopFillPrice = bar.open - params.slippage;
+          stopEvent = 'STOP_GAP';
+        } else if (bar.low <= pos.stopPrice) {
+          stopFillPrice = pos.stopPrice - params.slippage;
+          stopEvent = 'STOP';
+        }
 
-      if (exitPrice !== null && exitReason !== null) {
-        const trade = closeLongTrade(pos.entryDate, pos.entryIndex, pos.avgEntryPrice, bar, i, exitPrice, pos.shares, exitReason, pendingDividend, params, tradeId++);
-        equity += trade.netPnl;
-        trades.push(trade);
-        pendingDividend = 0;
-        state = { phase: 'idle' };
-        equityCurve.push({ date: bar.date, equity });
-        continue;
+        if (stopFillPrice !== null) {
+          const sharesToSell = Math.floor(pos.shares * params.tradePct / 100);
+          if (sharesToSell > 0) {
+            const soldFraction = sharesToSell / pos.shares;
+            const stopDivPortion = pendingDividend * soldFraction;
+            const trade = closeLongTrade(pos.entryDate, pos.entryIndex, pos.avgEntryPrice, bar, i, stopFillPrice, sharesToSell, 'stop', stopDivPortion, params, tradeId++);
+            equity += trade.netPnl;
+            trades.push(trade);
+            pos.cashBuffer += sharesToSell * stopFillPrice;
+            pos.shares -= sharesToSell;
+            pendingDividend -= stopDivPortion;
+            const currentAtr = ind?.atr ?? 0;
+            if (currentAtr > 0) pos.stopPrice = stopFillPrice - params.stopAtrMult * currentAtr;
+            addLog(logEntries, i, bar.date, stopEvent,
+              `Stop: sold ${sharesToSell} @ ${stopFillPrice.toFixed(2)} (${params.tradePct}%); ${pos.shares} remaining`);
+          }
+          if (pos.shares === 0) {
+            pendingDividend = 0;
+            state = { phase: 'idle' };
+          }
+          equityCurve.push({ date: bar.date, equity });
+          pos.barsHeld += 1;
+          continue;
+        }
       }
 
       // Priority 2: pending sell_partial
@@ -240,29 +250,39 @@ export function runEmaLongTradeSimulation(
         continue;
       }
 
-      // Priority 4: pending time_stop
+      // Priority 4: pending time_stop — sell tradePct% and reset the timer
       if (pos.pendingExit === 'time_stop') {
-        const closePrice = bar.open - params.slippage;
-        addLog(logEntries, i, bar.date, 'TIME_STOP',
-          `Time stop fill at open ${closePrice.toFixed(2)}`);
-        const trade = closeLongTrade(pos.entryDate, pos.entryIndex, pos.avgEntryPrice, bar, i, closePrice, pos.shares, 'time_stop', pendingDividend, params, tradeId++);
-        equity += trade.netPnl;
-        trades.push(trade);
-        pendingDividend = 0;
-        state = { phase: 'idle' };
+        const fillPrice = bar.open - params.slippage;
+        const sharesToSell = Math.floor(pos.shares * params.tradePct / 100);
+        if (sharesToSell > 0) {
+          const soldFraction = sharesToSell / pos.shares;
+          const tsDiv = pendingDividend * soldFraction;
+          const trade = closeLongTrade(pos.entryDate, pos.entryIndex, pos.avgEntryPrice, bar, i, fillPrice, sharesToSell, 'time_stop', tsDiv, params, tradeId++);
+          equity += trade.netPnl;
+          trades.push(trade);
+          pos.cashBuffer += sharesToSell * fillPrice;
+          pos.shares -= sharesToSell;
+          pendingDividend -= tsDiv;
+          addLog(logEntries, i, bar.date, 'TIME_STOP',
+            `Time stop: sold ${sharesToSell} @ ${fillPrice.toFixed(2)} (${params.tradePct}%); ${pos.shares} remaining; timer reset`);
+        }
+        pos.barsHeld = 0;
+        pos.pendingExit = null;
+        if (pos.shares === 0) {
+          pendingDividend = 0;
+          state = { phase: 'idle' };
+        }
         equityCurve.push({ date: bar.date, equity });
+        pos.barsHeld += 1;
         continue;
       }
 
-      // Priority 5: end of test
+      // Priority 5: end of test — record unrealized value, do not sell
       if (isLastBar) {
-        const closePrice = bar.close;
+        const unrealizedPnl = (bar.close - pos.avgEntryPrice) * pos.shares;
+        equity += unrealizedPnl;
         addLog(logEntries, i, bar.date, 'END_OF_TEST',
-          `Final bar; closing long at close ${closePrice.toFixed(2)}`);
-        const trade = closeLongTrade(pos.entryDate, pos.entryIndex, pos.avgEntryPrice, bar, i, closePrice, pos.shares, 'end_of_test', pendingDividend, params, tradeId++);
-        equity += trade.netPnl;
-        trades.push(trade);
-        pendingDividend = 0;
+          `Final bar; unrealized ${pos.shares} shares @ ${bar.close.toFixed(2)} (avg entry ${pos.avgEntryPrice.toFixed(2)}); unrealized P&L ${unrealizedPnl >= 0 ? '+' : ''}${unrealizedPnl.toFixed(2)}`);
         state = { phase: 'idle' };
         equityCurve.push({ date: bar.date, equity });
         continue;
@@ -280,15 +300,15 @@ export function runEmaLongTradeSimulation(
             pos.pendingExit = 'reinvest';
             addLog(logEntries, i, bar.date, 'EMA_REINVEST',
               `EMA slope ${slope.toFixed(3)}% >= buySlope ${params.buySlope}%; will reinvest $${pos.cashBuffer.toFixed(2)} next open`);
-          } else if (pos.barsHeld >= params.timeStopBars) {
+          } else if (params.tradePct > 0 && pos.barsHeld >= params.timeStopBars) {
             pos.pendingExit = 'time_stop';
             addLog(logEntries, i, bar.date, 'TIME_STOP',
-              `Held ${pos.barsHeld} bars (limit ${params.timeStopBars}); will exit next open`);
+              `Held ${pos.barsHeld} bars (limit ${params.timeStopBars}); will sell ${params.tradePct}% next open`);
           }
-        } else if (pos.pendingExit === null && pos.barsHeld >= params.timeStopBars) {
+        } else if (pos.pendingExit === null && params.tradePct > 0 && pos.barsHeld >= params.timeStopBars) {
           pos.pendingExit = 'time_stop';
           addLog(logEntries, i, bar.date, 'TIME_STOP',
-            `Held ${pos.barsHeld} bars (limit ${params.timeStopBars}); will exit next open`);
+            `Held ${pos.barsHeld} bars (limit ${params.timeStopBars}); will sell ${params.tradePct}% next open`);
         }
       }
 
