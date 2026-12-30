@@ -23,6 +23,7 @@ interface TickerResult {
   recommendation: 'buy' | 'sell' | 'hold' | null;
   recommendationFlash: boolean;
   bestPeriod: number | null;
+  bestTradePct: number | null;
   tradeCount: number;
   winRate: number;
   avgPnl: number;
@@ -58,6 +59,7 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
   const [running, setRunning] = useState(false);
   const [progress, setProgress] = useState({ done: 0, total: 0 });
   const [isFixedMode, setIsFixedMode] = useState(false);
+  const [optimizePctActive, setOptimizePctActive] = useState(false);
   const [lastRunParams, setLastRunParams] = useState<{ startDate: string; endDate: string; portfolios: string[] } | null>(null);
 
   useEffect(() => {
@@ -119,7 +121,7 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
     );
   }, []);
 
-  const handleRun = useCallback(async (baseParams: Omit<EmaLongTradeSimulatorParams, 'ticker'>, periodLow: number, periodHigh: number, periodStep: number, fixedValuePerTicker: number | null, dropBoxed: boolean) => {
+  const handleRun = useCallback(async (baseParams: Omit<EmaLongTradeSimulatorParams, 'ticker'>, periodLow: number, periodHigh: number, periodStep: number, fixedValuePerTicker: number | null, dropBoxed: boolean, optimizePct: boolean) => {
     const tickerSharesMap = new Map<string, number>();
     const netInvestedMap = new Map<string, number>();
 
@@ -170,6 +172,7 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
     if (tickers.length === 0) return;
 
     setIsFixedMode(fixedValuePerTicker !== null);
+    setOptimizePctActive(optimizePct);
     setLastRunParams({ startDate: baseParams.startDate, endDate: baseParams.endDate, portfolios: [...selectedPortfolios] });
     setRunning(true);
     setProgress({ done: 0, total: tickers.length });
@@ -179,6 +182,7 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
       recommendation: null,
       recommendationFlash: false,
       bestPeriod: null,
+      bestTradePct: null,
       tradeCount: 0,
       winRate: 0,
       avgPnl: 0,
@@ -252,6 +256,7 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
           periodHigh,
           periodStep,
           () => {},
+          optimizePct,
         );
 
         if (optimizerResults.length === 0) {
@@ -323,6 +328,7 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
             recommendation,
             recommendationFlash,
             bestPeriod: bestParams.emaPeriod,
+            bestTradePct: bestParams.tradePct,
             tradeCount: summary.tradeCount,
             winRate: summary.winRate,
             avgPnl: summary.avgNetPnl,
@@ -395,7 +401,9 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
         'Ticker',
         ...(!isFixedMode ? ['Shares'] : []),
         'Net Invested', 'Net Invested %',
-        'Signal', 'Best EMA', 'Trades', 'Win Rate',
+        'Signal', 'Best EMA',
+        ...(optimizePctActive ? ['Trade %'] : []),
+        'Trades', 'Win Rate',
         'Avg P&L', 'Total P&L', 'Total P&L %',
         'Max Drawdown', 'Final Equity', 'Ticker Return %',
       ),
@@ -411,6 +419,7 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
           niPct,
           signal,
           r.bestPeriod ?? '',
+          ...(optimizePctActive ? [r.bestTradePct !== null ? `${r.bestTradePct}%` : ''] : []),
           r.tradeCount,
           (r.winRate * 100).toFixed(1) + '%',
           r.avgPnl.toFixed(2),
@@ -526,6 +535,7 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
                       <th className="px-3 py-2 font-semibold text-right">Net Invested</th>
                       <th className="px-3 py-2 font-semibold">Signal</th>
                       <th className="px-3 py-2 font-semibold text-right">Best EMA</th>
+                      {optimizePctActive && <th className="px-3 py-2 font-semibold text-right">Trade %</th>}
                       <th className="px-3 py-2 font-semibold text-right">Trades</th>
                       <th className="px-3 py-2 font-semibold text-right">Win Rate</th>
                       <th className="px-3 py-2 font-semibold text-right">Avg P&amp;L</th>
@@ -569,6 +579,11 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
                         <td className="px-3 py-2 text-right font-mono text-cyan-300">
                           {r.status === 'done' ? <span className="font-bold">{r.bestPeriod}</span> : '—'}
                         </td>
+                        {optimizePctActive && (
+                          <td className="px-3 py-2 text-right font-mono text-cyan-300">
+                            {r.status === 'done' ? <span className="font-bold">{r.bestTradePct}%</span> : '—'}
+                          </td>
+                        )}
                         <td className="px-3 py-2 text-right text-slate-300">
                           {r.status === 'done' ? r.tradeCount : '—'}
                         </td>

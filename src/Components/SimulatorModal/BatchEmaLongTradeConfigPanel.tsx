@@ -21,7 +21,7 @@ interface Props {
   portfolios: Portfolio[];
   selectedPortfolios: string[];
   onTogglePortfolio: (name: string) => void;
-  onRun: (params: Omit<EmaLongTradeSimulatorParams, 'ticker'>, periodLow: number, periodHigh: number, periodStep: number, fixedValuePerTicker: number | null, dropBoxed: boolean) => void;
+  onRun: (params: Omit<EmaLongTradeSimulatorParams, 'ticker'>, periodLow: number, periodHigh: number, periodStep: number, fixedValuePerTicker: number | null, dropBoxed: boolean, optimizePct: boolean) => void;
   running: boolean;
 }
 
@@ -48,6 +48,7 @@ export default function BatchEmaLongTradeConfigPanel({
   const [dropBoxed, setDropBoxed] = useState(true);
 
   const [tradePct, setTradePct] = useState(EMA_LONG_TRADE_DEFAULT_PARAMS.tradePct);
+  const [optimizePct, setOptimizePct] = useState(false);
 
   // Advanced
   const [atrPeriod, setAtrPeriod] = useState(EMA_LONG_TRADE_DEFAULT_PARAMS.atrPeriod);
@@ -80,6 +81,7 @@ export default function BatchEmaLongTradeConfigPanel({
       periodStep,
       fixedValuePerTicker,
       dropBoxed,
+      optimizePct,
     );
   };
 
@@ -172,6 +174,18 @@ export default function BatchEmaLongTradeConfigPanel({
           onChange={e => setTradePct(Number(e.target.value))}
         />
         <div className="text-xs text-slate-500 mt-1">% of shares to sell on SELL signal (0 = never sell)</div>
+        <label className="flex items-center gap-2 text-xs text-slate-300 cursor-pointer select-none mt-1.5">
+          <input
+            type="checkbox"
+            checked={optimizePct}
+            onChange={e => setOptimizePct(e.target.checked)}
+            className="accent-indigo-400 w-3.5 h-3.5"
+          />
+          Optimize Trade %
+        </label>
+        {optimizePct && (
+          <div className="text-xs text-slate-500 mt-0.5">Sweeps 0–100% (step 5) for each period — 21× more tests</div>
+        )}
       </div>
 
       <div className="border-t border-slate-600 pt-2">
