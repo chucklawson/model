@@ -16,11 +16,12 @@ export async function runEmaLongTradeOptimizer(
   periodStep: number,
   onProgress: (done: number, total: number) => void,
   optimizePct = false,
+  pctHigh = 100,
 ): Promise<EmaLongTradeOptimizerResult[]> {
   const paramsBatch: EmaLongTradeSimulatorParams[] = [];
   if (optimizePct) {
     for (let p = periodLow; p <= periodHigh; p += periodStep) {
-      for (let t = 0; t <= 100; t += 5) {
+      for (let t = 0; t <= pctHigh; t += 5) {
         paramsBatch.push({ ...baseParams, emaPeriod: p, tradePct: t });
       }
     }

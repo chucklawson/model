@@ -135,7 +135,7 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
     );
   }, []);
 
-  const handleRun = useCallback(async (baseParams: Omit<EmaLongTradeSimulatorParams, 'ticker'>, periodLow: number, periodHigh: number, periodStep: number, fixedValuePerTicker: number | null, dropBoxed: boolean, optimizePct: boolean) => {
+  const handleRun = useCallback(async (baseParams: Omit<EmaLongTradeSimulatorParams, 'ticker'>, periodLow: number, periodHigh: number, periodStep: number, fixedValuePerTicker: number | null, dropBoxed: boolean, optimizePct: boolean, tradePctHigh: number) => {
     const tickerSharesMap = new Map<string, number>();
     const netInvestedMap = new Map<string, number>();
 
@@ -272,6 +272,7 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
           periodStep,
           () => {},
           optimizePct,
+          tradePctHigh,
         );
 
         if (optimizerResults.length === 0) {
@@ -587,8 +588,8 @@ export default function BatchEmaLongTradeOptimizerModal({ onClose }: Props) {
             )}
 
             {results.length > 0 && (
-              <div className="bg-slate-800 rounded-lg overflow-hidden flex-shrink-0">
-                <table className="w-full text-xs text-left">
+              <div className="bg-slate-800 rounded-lg overflow-x-auto flex-shrink-0">
+                <table className="text-xs text-left">
                   <thead>
                     <tr className="text-slate-400 border-b border-slate-700 bg-slate-800/80">
                       {(['ticker', 'shares', 'netInvested', 'signal', 'bestPeriod', ...(optimizePctActive ? ['bestTradePct'] : []), 'tradeCount', 'winRate', 'avgPnl', 'totalNetPnl', 'maxDrawdown', 'finalEquity', 'tickerReturn'] as SortCol[]).filter(c => c !== 'shares' || !isFixedMode).map(col => {

@@ -21,7 +21,7 @@ interface Props {
   portfolios: Portfolio[];
   selectedPortfolios: string[];
   onTogglePortfolio: (name: string) => void;
-  onRun: (params: Omit<EmaLongTradeSimulatorParams, 'ticker'>, periodLow: number, periodHigh: number, periodStep: number, fixedValuePerTicker: number | null, dropBoxed: boolean, optimizePct: boolean) => void;
+  onRun: (params: Omit<EmaLongTradeSimulatorParams, 'ticker'>, periodLow: number, periodHigh: number, periodStep: number, fixedValuePerTicker: number | null, dropBoxed: boolean, optimizePct: boolean, tradePctHigh: number) => void;
   running: boolean;
 }
 
@@ -49,6 +49,7 @@ export default function BatchEmaLongTradeConfigPanel({
 
   const [tradePct, setTradePct] = useState(EMA_LONG_TRADE_DEFAULT_PARAMS.tradePct);
   const [optimizePct, setOptimizePct] = useState(true);
+  const [tradePctHigh, setTradePctHigh] = useState(100);
 
   // Advanced
   const [atrPeriod, setAtrPeriod] = useState(EMA_LONG_TRADE_DEFAULT_PARAMS.atrPeriod);
@@ -82,6 +83,7 @@ export default function BatchEmaLongTradeConfigPanel({
       fixedValuePerTicker,
       dropBoxed,
       optimizePct,
+      tradePctHigh,
     );
   };
 
@@ -184,7 +186,30 @@ export default function BatchEmaLongTradeConfigPanel({
           Optimize Trade %
         </label>
         {optimizePct && (
-          <div className="text-xs text-slate-500 mt-0.5">Sweeps 0–100% (step 5) for each period — 21× more tests</div>
+          <>
+            <div className="mt-1.5">
+              <label className={labelCls}>Upper Sweep Limit (%)</label>
+              <input
+                type="number"
+                className={inputCls}
+                value={tradePctHigh}
+                min={5}
+                max={100}
+                step={5}
+                onChange={e => {
+                  const raw = Number(e.target.value);
+                  setTradePctHigh(Math.min(100, Math.round(raw / 5) * 5) || 5);
+                }}
+                onBlur={e => {
+                  const raw = Number(e.target.value);
+                  setTradePctHigh(Math.min(100, Math.max(5, Math.round(raw / 5) * 5)));
+                }}
+              />
+            </div>
+            <div className="text-xs text-slate-500 mt-0.5">
+              Sweeps 0–{tradePctHigh}% (step 5) for each period — {(tradePctHigh / 5 + 1)}× more tests
+            </div>
+          </>
         )}
       </div>
 
