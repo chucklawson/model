@@ -189,22 +189,15 @@ export default function BatchEmaLongTradeConfigPanel({
           <>
             <div className="mt-1.5">
               <label className={labelCls}>Upper Sweep Limit (%)</label>
-              <input
-                type="number"
+              <select
                 className={inputCls}
                 value={tradePctHigh}
-                min={5}
-                max={100}
-                step={5}
-                onChange={e => {
-                  const raw = Number(e.target.value);
-                  setTradePctHigh(Math.min(100, Math.round(raw / 5) * 5) || 5);
-                }}
-                onBlur={e => {
-                  const raw = Number(e.target.value);
-                  setTradePctHigh(Math.min(100, Math.max(5, Math.round(raw / 5) * 5)));
-                }}
-              />
+                onChange={e => setTradePctHigh(Number(e.target.value))}
+              >
+                {Array.from({ length: 20 }, (_, i) => (i + 1) * 5).map(v => (
+                  <option key={v} value={v}>{v}%</option>
+                ))}
+              </select>
             </div>
             <div className="text-xs text-slate-500 mt-0.5">
               Sweeps 0–{tradePctHigh}% (step 5) for each period — {(tradePctHigh / 5 + 1)}× more tests
