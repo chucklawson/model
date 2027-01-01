@@ -53,7 +53,7 @@ export default class ATRAndADXChartEntries {
     // Build output: warm-up entries (indices 0..p-1) are all null
     const tempData: ATRAndADXChartData[] = [];
     for (let i = 0; i < p; i++) {
-      tempData.push(new ATRAndADXChartData(data[i].date, null, null, null, null));
+      tempData.push(new ATRAndADXChartData(data[i].date, null, null, null, null, data[i].close));
     }
 
     // Wilder seed at bar p: simple average of rawTR/+DM/-DM over bars 1..p
@@ -75,7 +75,7 @@ export default class ATRAndADXChartEntries {
     const diSum_p = plusDI_p + minusDI_p;
     const dx_p = diSum_p > 0 ? 100 * Math.abs(plusDI_p - minusDI_p) / diSum_p : 0;
 
-    tempData.push(new ATRAndADXChartData(data[p].date, smoothATR, null, plusDI_p, minusDI_p));
+    tempData.push(new ATRAndADXChartData(data[p].date, smoothATR, null, plusDI_p, minusDI_p, data[p].close));
 
     // dxWindow accumulates DX[p..2p-1] for the ADX seed
     const dxWindow: number[] = [dx_p];
@@ -107,7 +107,7 @@ export default class ATRAndADXChartEntries {
         adxValue = smoothADX;
       }
 
-      tempData.push(new ATRAndADXChartData(data[i].date, smoothATR, adxValue, plusDI, minusDI));
+      tempData.push(new ATRAndADXChartData(data[i].date, smoothATR, adxValue, plusDI, minusDI, data[i].close));
     }
 
     const refAddress = this.findStartAddressBasedOnDate(tempData, this.standardValues[0].date);

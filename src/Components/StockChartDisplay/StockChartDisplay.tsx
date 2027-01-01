@@ -1,5 +1,7 @@
 import React, { memo, useMemo } from 'react';
 import InvestmentComposedChar from '../../InvestmentCharts/InvestmentComposedChart';
+import DailyRangeChart from '../../InvestmentCharts/DailyRangeChart';
+import DailyRangePercentChart from '../../InvestmentCharts/DailyRangePercentChart';
 import RelativeStrengthIndexChart from '../../InvestmentCharts/RelativeStrengthIndexChart';
 import StochasitcOscillatorChart from '../../InvestmentCharts/StochasticOscillatorChart';
 import ADXChart from '../../InvestmentCharts/ADXChart';
@@ -37,6 +39,7 @@ interface StockChartDisplayProps {
   slope: number;
   lots?: TickerLot[];
   buysChecked: boolean;
+  dailyRangeChecked: boolean;
   athLoChecked: boolean;
   athLoData: AllTimeIndicator[];
   last12MoChecked: boolean;
@@ -91,6 +94,37 @@ const StockChartDisplay = (props: StockChartDisplayProps) => {
           emaSignal={props.emaSignal}
         />
       </div>
+
+      {props.dailyRangeChecked === true && props.graphData !== undefined && props.graphData.length > 0 ? (
+        <div className='ml-20 mt-5'>
+          <div className="text-1xl text-green-600 font-bold underline h-5">
+            Daily Range - High / Close / Low
+          </div>
+          <DailyRangeChart
+            width={props.graphWidth}
+            height={200}
+            data={props.graphData}
+            margin={props.chartMargin}
+            lineWidth={props.widthOfStroke}
+            showBollingerbands={props.bollingerChecked}
+          />
+        </div>
+      ) : <React.Fragment />}
+
+      {props.dailyRangeChecked === true && props.graphData !== undefined && props.graphData.length > 0 ? (
+        <div className='ml-20 mt-5'>
+          <div className="text-1xl text-green-600 font-bold underline h-5">
+            Daily Range % of Close
+          </div>
+          <DailyRangePercentChart
+            width={props.graphWidth}
+            height={150}
+            data={props.graphData}
+            margin={props.chartMargin}
+            lineWidth={props.widthOfStroke}
+          />
+        </div>
+      ) : <React.Fragment />}
 
       {props.rsiChecked === true && props.rsiData !== undefined && props.rsiData.length > 0 ? (
         <div className='ml-20 mt-5'>

@@ -8,6 +8,7 @@ interface ChartControlsProps {
   obvChecked: boolean;
   priceEquityChecked: boolean;
   buysChecked: boolean;
+  dailyRangeChecked: boolean;
   athLoChecked: boolean;
   last12MoChecked: boolean;
   onBollingerChange: () => void;
@@ -17,6 +18,7 @@ interface ChartControlsProps {
   onObvChange: () => void;
   onPriceEquityChange: () => void;
   onBuysChange: () => void;
+  onDailyRangeChange: () => void;
   onAthLoChange: () => void;
   onLast12MoChange: () => void;
   emaPeriod: number;
@@ -90,6 +92,15 @@ const ChartControls = (props: ChartControlsProps) => {
       </div>
 
       <div className='text-1xl text-gray-600 font-bold underline h-5 justify-start mt-6'>
+        <label className='pl-2 pr-2'>
+          <input
+            type="checkbox"
+            checked={props.dailyRangeChecked}
+            onChange={props.onDailyRangeChange}
+          />
+          Daily Range
+        </label>
+
         <label className='pl-2 pr-2'>
           <input
             type="checkbox"

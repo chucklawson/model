@@ -138,7 +138,8 @@
       "Bash(node_modules/.bin/tsc -b --noEmit)",
       "Bash(echo \"exit:$?\")",
       "Bash(git fetch *)",
-      "Bash(echo \"EXIT:$?\")"
+      "Bash(echo \"EXIT:$?\")",
+      "Bash(Select-Object -ExpandProperty Name)"
     ],
     "deny": [],
     "ask": []

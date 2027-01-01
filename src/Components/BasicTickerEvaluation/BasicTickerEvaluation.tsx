@@ -662,6 +662,9 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
         setBuysChecked(!buysChecked);
     }, [buysChecked]);
 
+    const [dailyRangeChecked, setDailyRangeChecked] = React.useState(false);
+    const dailyRangeChangeHandler = useCallback(() => setDailyRangeChecked(v => !v), []);
+
     const [athLoChecked, setAthLoChecked] = React.useState(false);
     const athLoChangeHandler = useCallback(() => setAthLoChecked(v => !v), []);
 
@@ -807,6 +810,8 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
             onObvChange={obvChangeHandler}
             onPriceEquityChange={priceEquityChangeHandler}
             onBuysChange={buysChangeHandler}
+            dailyRangeChecked={dailyRangeChecked}
+            onDailyRangeChange={dailyRangeChangeHandler}
             onAthLoChange={athLoChangeHandler}
             onLast12MoChange={last12MoChangeHandler}
             emaPeriod={emaPeriod}
@@ -865,6 +870,7 @@ const BasicTickerEvaluaton = (props:BasicTickerEvaluationProps) => {
                 slope={slope}
                 lots={filteredLots}
                 buysChecked={buysChecked}
+                dailyRangeChecked={dailyRangeChecked}
                 athLoChecked={athLoChecked}
                 athLoData={athLoData}
                 last12MoChecked={last12MoChecked}

@@ -3,6 +3,8 @@
 export default class StandardCharData {
   dateOfClose;
   dailyClosingPrice;
+  dailyHighPrice;
+  dailyLowPrice;
   simpleMovingAverage;
   expMovingAverage;
   twoHundredDayMovingAverage;
@@ -11,9 +13,12 @@ export default class StandardCharData {
   upperBollingerValue;
   mean;
   constructor(dateOfClosein:string,dailyClosingPriceIn:number,simpleMovingAverageIn:number|null,expMovingAverageIn:number|null,twoHundredDayMovingAverageIn:number|null,fiftyDayMovingAverageIn:number|null,
-              lowerBollingerValueIn:number|null,upperBollingerValueIn:number|null,meanIn:number|null) {
+              lowerBollingerValueIn:number|null,upperBollingerValueIn:number|null,meanIn:number|null,
+              dailyHighPriceIn:number|null=null,dailyLowPriceIn:number|null=null) {
     this.dateOfClose = dateOfClosein;
     this.dailyClosingPrice = dailyClosingPriceIn;
+    this.dailyHighPrice = dailyHighPriceIn;
+    this.dailyLowPrice = dailyLowPriceIn;
     this.simpleMovingAverage =simpleMovingAverageIn;
     this.expMovingAverage=expMovingAverageIn;
     this.twoHundredDayMovingAverage = twoHundredDayMovingAverageIn;

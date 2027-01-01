@@ -32,7 +32,8 @@ export class CalculateAverages {
     }
     let accumulatedChartData = [];
     for (let i = 0; i < standardValuesIn.length; ++i) {
-      const chartDataEntry = new StandardChartData(standardValuesIn[i].date, standardValuesIn[i].close, null, null, null, null, null, null, null)
+      const chartDataEntry = new StandardChartData(standardValuesIn[i].date, standardValuesIn[i].close, null, null, null, null, null, null, null,
+        standardValuesIn[i].high ?? null, standardValuesIn[i].low ?? null)
       //console.log("chartDataEntry using toString: " + chartDataEntry.toString())
       accumulatedChartData.push(chartDataEntry);
     }
@@ -141,7 +142,9 @@ export class CalculateAverages {
         accumulatedChartDataIn[j].fiftyDayMovingAverage,
         bollingers[j].lowerBandValue,
         bollingers[j].upperBandValue,
-        bollingers[j].mean)
+        bollingers[j].mean,
+        accumulatedChartDataIn[j].dailyHighPrice,
+        accumulatedChartDataIn[j].dailyLowPrice)
       //console.log('adjustedChartDataEntry: ' + adjustedChartDataEntry.toString())
       adjustedChartData.push(adjustedChartDataEntry)
     }

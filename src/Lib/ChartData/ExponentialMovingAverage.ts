@@ -28,7 +28,7 @@ export default class ExponentialMovingAverage {
         console.log('Insufficient historical data for exponential moving average calculation')
         // Return chart data with null values for exponential moving averages (won't render on chart)
         return this.accumulatedChartData.map(entry =>
-          new StandardChartData(entry.dateOfClose, entry.dailyClosingPrice, entry.simpleMovingAverage, null, entry.twoHundredDayMovingAverage, entry.fiftyDayMovingAverage, entry.lowerBollingerValue, entry.upperBollingerValue, entry.mean)
+          new StandardChartData(entry.dateOfClose, entry.dailyClosingPrice, entry.simpleMovingAverage, null, entry.twoHundredDayMovingAverage, entry.fiftyDayMovingAverage, entry.lowerBollingerValue, entry.upperBollingerValue, entry.mean, entry.dailyHighPrice, entry.dailyLowPrice)
         );
       }
 
@@ -71,7 +71,9 @@ export default class ExponentialMovingAverage {
             this.accumulatedChartData[j].fiftyDayMovingAverage,
             this.accumulatedChartData[j].lowerBollingerValue,
             this.accumulatedChartData[j].upperBollingerValue,
-            this.accumulatedChartData[j].mean)
+            this.accumulatedChartData[j].mean,
+            this.accumulatedChartData[j].dailyHighPrice,
+            this.accumulatedChartData[j].dailyLowPrice)
         //console.log('adjustedChartDataEntry: ' + adjustedChartDataEntry.toString())
         adjustedChartData.push(adjustedChartDataEntry)
         ++j; ++k;

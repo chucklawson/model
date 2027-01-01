@@ -10,10 +10,27 @@ import {
   ReferenceLine,
   ReferenceDot,
 } from 'recharts';
+import type { TooltipProps } from 'recharts';
+import type { NameType, ValueType } from 'recharts/types/component/DefaultTooltipContent';
 import ATRAndADXChartData from '../Lib/ChartData/ATRAndADXChartData.ts';
 import type { GroupedPurchase } from '../utils/purchaseIndicators';
 import { matchPurchasesWithChartData } from '../utils/purchaseIndicators';
 import type { AllTimeIndicator } from '../utils/allTimeHighLow';
+
+const ATRTooltip = ({ active, payload, label }: TooltipProps<ValueType, NameType>) => {
+  if (!active || !payload || payload.length === 0) return null;
+  const entry = payload[0]?.payload as ATRAndADXChartData | undefined;
+  const atr = entry?.atrValue;
+  const close = entry?.closingPrice;
+  const pct = (atr != null && close != null && close > 0) ? (atr / close) * 100 : null;
+  return (
+    <div style={{ background: '#fff', border: '1px solid #ccc', borderRadius: 4, padding: '6px 10px', fontSize: 12 }}>
+      <div style={{ fontWeight: 'bold', marginBottom: 4 }}>{label}</div>
+      {atr  != null && <div style={{ color: '#f97316' }}>ATR: {atr.toFixed(4)}</div>}
+      {pct  != null && <div style={{ color: '#64748b' }}>ATR/Close: {pct.toFixed(2)}%</div>}
+    </div>
+  );
+};
 
 interface Margin {
   top: number;
@@ -53,7 +70,7 @@ const ATRChart = (props: ATRChartProps) => {
         <CartesianGrid strokeDasharray="3 3" />
         <XAxis dataKey="dateOfClose" interval={4} angle={20} dx={0} scale="band" />
         <YAxis type="number" domain={['auto', 'auto']} />
-        <Tooltip />
+        <Tooltip content={<ATRTooltip />} />
         <Legend />
 
         <Line type="monotone" dataKey="atrValue" name="ATR" strokeWidth={props.lineWidth} stroke="#f97316" dot={true} connectNulls={false} />
