@@ -26,7 +26,7 @@ export default class StandardMovingAverage {
       if (datapoints === null || datapoints.length === 0) {
         console.log('Insufficient historical data for moving average calculation')
         return this.accumulatedChartData.map(entry =>
-          new StandardChartData(entry.dateOfClose, entry.dailyClosingPrice, null, null, null, null, null, null, null, entry.dailyHighPrice, entry.dailyLowPrice)
+          new StandardChartData(entry.dateOfClose, entry.dailyClosingPrice, null, null, null, null, null, null, null, entry.dailyHighPrice, entry.dailyLowPrice, entry.dailyOpenPrice)
         );
       }
 
@@ -76,7 +76,7 @@ export default class StandardMovingAverage {
         // Check if we have a valid datapoint before accessing it
         const calculatedValue = (k < datapoints.length && datapoints[k]) ? datapoints[k].calculatedValue : null;
         const adjustedChartDataEntry = new StandardChartData(this.accumulatedChartData[j].dateOfClose,this.accumulatedChartData[j].dailyClosingPrice,calculatedValue,null,null,null,null,null,null,
-          this.accumulatedChartData[j].dailyHighPrice, this.accumulatedChartData[j].dailyLowPrice)
+          this.accumulatedChartData[j].dailyHighPrice, this.accumulatedChartData[j].dailyLowPrice, this.accumulatedChartData[j].dailyOpenPrice)
         //console.log('adjustedChartDataEntry: ' + adjustedChartDataEntry.toString())
         adjustedChartData.push(adjustedChartDataEntry)
         ++j; ++k;

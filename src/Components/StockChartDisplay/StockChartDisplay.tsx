@@ -1,4 +1,4 @@
-import React, { memo, useMemo } from 'react';
+import React, { memo, useMemo, useState, useCallback } from 'react';
 import InvestmentComposedChar from '../../InvestmentCharts/InvestmentComposedChart';
 import DailyRangeChart from '../../InvestmentCharts/DailyRangeChart';
 import DailyRangePercentChart from '../../InvestmentCharts/DailyRangePercentChart';
@@ -55,6 +55,9 @@ interface StockChartDisplayProps {
 }
 
 const StockChartDisplay = (props: StockChartDisplayProps) => {
+  const [dailyRangeEmaChecked, setDailyRangeEmaChecked] = useState(false);
+  const dailyRangeEmaChangeHandler = useCallback(() => setDailyRangeEmaChecked(v => !v), []);
+
   const groupedPurchases = useMemo(() => {
     if (!props.lots) return [];
     return groupLotsByDate(props.lots);
@@ -97,8 +100,16 @@ const StockChartDisplay = (props: StockChartDisplayProps) => {
 
       {props.dailyRangeChecked === true && props.graphData !== undefined && props.graphData.length > 0 ? (
         <div className='ml-20 mt-5'>
-          <div className="text-1xl text-green-600 font-bold underline h-5">
-            Daily Range - High / Close / Low
+          <div className="text-1xl text-green-600 font-bold underline h-5 flex items-center gap-3">
+            Daily Range - High / Open / Close / Low
+            <label className='text-gray-600 no-underline font-bold text-xs flex items-center gap-1 cursor-pointer'>
+              <input
+                type="checkbox"
+                checked={dailyRangeEmaChecked}
+                onChange={dailyRangeEmaChangeHandler}
+              />
+              EMA
+            </label>
           </div>
           <DailyRangeChart
             width={props.graphWidth}
@@ -107,6 +118,7 @@ const StockChartDisplay = (props: StockChartDisplayProps) => {
             margin={props.chartMargin}
             lineWidth={props.widthOfStroke}
             showBollingerbands={props.bollingerChecked}
+            showEma={dailyRangeEmaChecked}
           />
         </div>
       ) : <React.Fragment />}
